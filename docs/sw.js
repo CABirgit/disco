@@ -1,0 +1,8 @@
+const CORE=["./","index.html","manifest.webmanifest","assets/app.css","assets/app.js","assets/apple-touch-icon.png","assets/cloud.js","assets/club.js","assets/config.js","assets/data.js","assets/figures.js","assets/icon-192.png","assets/icon-512.png","assets/icon.svg","assets/install.js","assets/plan.js","assets/quiz-ui.js","assets/reader.js"],REV="fe603d51cc02",SCOPE=new URL(self.registration.scope).pathname,PREFIX='disco-core:'+SCOPE+':',CACHE=PREFIX+REV,AUDIO='disco-audio-v1';
+self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting())));
+self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(names=>Promise.all(names.filter(n=>n.startsWith(PREFIX)&&n!==CACHE).map(n=>caches.delete(n)))).then(()=>self.clients.claim())));
+self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url);if(r.method!=='GET'||u.origin!==self.location.origin)return;
+if(u.pathname.includes('/assets/audio/pack_')){e.respondWith(caches.open(AUDIO).then(async c=>{const old=await c.match(r);if(old)return old;const res=await fetch(r);if(res.ok)await c.put(r,res.clone());return res;}));return;}
+if(r.mode==='navigate'){e.respondWith(fetch(r).then(async res=>{if(res.ok){const c=await caches.open(CACHE);await c.put(new URL('index.html',self.registration.scope),res.clone());}return res;}).catch(()=>caches.open(CACHE).then(c=>c.match(new URL('index.html',self.registration.scope)))));return;}
+const core=CORE.map(p=>new URL(p,self.registration.scope).href);if(core.includes(u.href))e.respondWith(caches.open(CACHE).then(async c=>(await c.match(r))||fetch(r)));
+});
