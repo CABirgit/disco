@@ -1,0 +1,70 @@
+/* Blau- und Grünflächen ziehen sich durch jeden Bereich. */
+body{--area-accent:#167a73;--area-soft:#e5f4ef;--teal:var(--area-accent);--teal-soft:var(--area-soft)}
+body[data-view=session],body[data-view=finish]{--area-accent:#167a73;--area-soft:#e5f4ef}
+.workspace{background:color-mix(in srgb,var(--area-soft) 58%,var(--canvas));--line:color-mix(in srgb,var(--area-accent) 21%,var(--paper))}
+.view .panel,.stat,.grammar-topic{background:linear-gradient(150deg,color-mix(in srgb,var(--area-soft) 65%,var(--paper)),var(--paper) 85%);border-color:color-mix(in srgb,var(--area-accent) 24%,var(--paper))}
+.view .panel{border-top:3px solid color-mix(in srgb,var(--area-accent) 62%,var(--paper))}
+.view input,.view select,.view textarea{border-color:color-mix(in srgb,var(--area-accent) 32%,var(--paper));accent-color:var(--area-accent)}
+.view .primary,.view .good,.lesson-button[aria-pressed=true]{background:var(--area-accent);color:#fff}
+.view .primary:hover,.view .good:hover{background:color-mix(in srgb,var(--area-accent) 85%,#142e3c)}
+.view .secondary,.view .count-badge,.view .club-tab-tools button{background:color-mix(in srgb,var(--area-soft) 75%,var(--paper));border-color:color-mix(in srgb,var(--area-accent) 28%,var(--paper))}
+.view .secondary:hover{background:var(--area-soft)}
+.view .round-summary,.lesson-progress-row,.reader-hints details{border-color:color-mix(in srgb,var(--area-accent) 24%,var(--paper))}
+.study-card{border-top:4px solid var(--area-accent);background:linear-gradient(160deg,var(--paper) 60%,var(--area-soft))}
+.view progress{accent-color:var(--area-accent)}
+.view progress::-webkit-progress-value{background:var(--area-accent)}
+.view progress::-moz-progress-bar{background:var(--area-accent)}
+.grammar-topic[data-group=Grundlagen]{background:linear-gradient(145deg,#e9f3fa,var(--paper));border-color:#8eb2cb}
+.grammar-topic[data-group=Formen]{background:linear-gradient(145deg,#e5f4eb,var(--paper));border-color:#89b8a2}
+.grammar-topic[data-group=Satzbau]{background:linear-gradient(145deg,#e2f2f4,var(--paper));border-color:#89b8c0}
+#grammar-table thead th{background:color-mix(in srgb,var(--area-accent) 17%,var(--paper));color:var(--ink)}
+#grammar-table tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--area-soft) 75%,var(--paper))}
+.nav-button{border-left:3px solid var(--nav-accent,#6cbcb1);background:color-mix(in srgb,var(--nav-accent,#6cbcb1) 8%,#172d3e)}
+.nav-button[data-view=home]{--nav-accent:#78c9b3}.nav-button[data-view=progress]{--nav-accent:#83bce7}.nav-button[data-view=grammar]{--nav-accent:#8bceb0}.nav-button[data-view=reading]{--nav-accent:#8ac9de}.nav-button[data-view=quiz]{--nav-accent:#7cd9df}.nav-button[data-view=club]{--nav-accent:#9db9ec}.nav-button[data-view=teacher]{--nav-accent:#8fc5d9}.nav-button[data-view=account],.nav-button[data-view=help]{--nav-accent:#90cebf}
+.nav-button:hover,.nav-button.active{background:color-mix(in srgb,var(--nav-accent) 23%,#172d3e);box-shadow:none;color:#fff}
+.brand-icon{background:transparent;border-radius:0}.brand-icon img{width:100%;height:100%;display:block}.login-brand .brand-icon{width:54px;height:54px}
+#quiz-view .page-heading{position:relative;overflow:hidden;padding-right:115px;background:linear-gradient(130deg,var(--area-soft),color-mix(in srgb,var(--area-accent) 22%,var(--paper)))}
+#quiz-view .page-heading:after{content:'';position:absolute;right:22px;top:50%;transform:translateY(-50%);width:72px;height:86px;background:url('disco-ball.svg') center/contain no-repeat;opacity:.9}
+.quiz-dino-strip{display:flex;align-items:center;gap:22px;margin-bottom:22px;padding:12px 24px;border-radius:16px;color:#e5f9f5;background:linear-gradient(135deg,#173950,#185957);position:relative;isolation:isolate;overflow:hidden}
+.quiz-dino-strip:before{content:'';position:absolute;inset:0;z-index:-1;background-image:linear-gradient(#b1f3e91a 1px,transparent 1px),linear-gradient(90deg,#b1f3e91a 1px,transparent 1px);background-size:28px 28px;transform:perspective(250px) rotateX(23deg) scale(1.3);transform-origin:bottom}
+.quiz-dino-strip .discodocus-art{width:110px;flex:none}.quiz-dino-copy{margin:0;font-size:1.1rem;font-weight:650}
+.discodocus-art{display:block;position:relative;padding:0;background:transparent;border:0;width:100%;aspect-ratio:1;min-width:0;border-radius:16px;line-height:0;touch-action:manipulation}
+.discodocus-art svg{width:100%;height:100%;overflow:visible;display:block}
+.discodocus-art:focus-visible{outline:3px solid var(--area-accent);outline-offset:4px}
+.dino-welcome{display:grid;grid-template-columns:155px minmax(0,1fr);align-items:center;gap:28px;margin-bottom:25px}
+.dino-welcome h2{font-size:1.45rem;margin-bottom:12px}.dino-welcome p:not(.eyebrow){line-height:1.7;margin-bottom:14px}
+.dino-welcome .field-help{margin-bottom:0!important}.dino-intro-actions{display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+.dino-top-help{white-space:nowrap;font-weight:600}.dino-help-button{font-size:.875rem;padding:8px 12px;min-height:42px}
+#session-view .write-answer .dino-help-button{display:block;margin:0 0 12px}
+#grammar-exercise-content .card-meta{align-items:center;flex-wrap:wrap}
+.dino-dialog{width:min(750px,calc(100% - 24px));max-width:750px;max-height:calc(100dvh - 32px);overflow-y:auto;padding:24px;background:var(--paper);border-top:4px solid var(--area-accent)}
+.dino-dialog-head{display:grid;grid-template-columns:110px minmax(0,1fr) auto;gap:18px;align-items:center;margin-bottom:18px}
+.dino-dialog-head h2{font-size:1.45rem;margin-bottom:8px}.dino-dialog-head .eyebrow{font-size:.75rem}.dino-dialog-head p{margin:0}
+.dino-dialog .dino-close{font-size:.875rem;align-self:start;min-height:44px;padding:8px 12px}
+.dino-question-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end}
+.dino-question-form label{grid-column:1/-1;margin:0}.dino-question-form input{width:100%;min-width:0;min-height:46px;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--paper);color:var(--ink)}
+.dino-dialog .field-help{font-size:.875rem}.dino-topic-choices{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.dino-answer:not(:empty){margin-top:22px;padding:22px;background:var(--area-soft);border-radius:14px}.dino-answer h3{font-size:1.2rem;margin-bottom:18px}
+.dino-answer-tabs{margin-bottom:18px}.dino-answer-tabs button{min-height:44px;padding:8px 12px;font-size:.875rem}
+.dino-explanation{line-height:1.75}.dino-explanation p{margin-bottom:10px}.dino-explanation>p:last-child{margin:0}.dino-explanation ol{padding-left:24px;margin:0}.dino-explanation li{padding-left:5px;margin-bottom:12px}.dino-explanation li:last-child{margin-bottom:0}
+.dino-task-hint{margin-top:18px}.dino-task-hint p{margin-top:12px}.dino-open-topic{margin-top:22px;font-size:.875rem}
+.dark body{--area-accent:#91d6c3;--area-soft:#21433e}.dark body[data-view=progress],.dark body[data-view=reading],.dark body[data-view=club],.dark body[data-view=teacher]{--area-accent:#9bcaec;--area-soft:#233e53}
+.dark body[data-view=grammar]{--area-accent:#9bd6b5;--area-soft:#26463a}.dark body[data-view=quiz]{--area-accent:#8bd8de;--area-soft:#20434b}
+.dark .view .primary,.dark .view .good,.dark .lesson-button[aria-pressed=true]{color:#142e35}.dark .view .primary:hover,.dark .view .good:hover{background:color-mix(in srgb,var(--area-accent) 85%,white)}
+.dark .grammar-topic[data-group=Grundlagen]{background:linear-gradient(145deg,#203f55,var(--paper));border-color:#42728c}.dark .grammar-topic[data-group=Formen]{background:linear-gradient(145deg,#234c3e,var(--paper));border-color:#4e806c}.dark .grammar-topic[data-group=Satzbau]{background:linear-gradient(145deg,#224b50,var(--paper));border-color:#4f7c83}
+.dark .dino-answer .grammar-example{background:#203c45}.dark .dino-dialog{color:var(--ink)}
+@keyframes dino-arrival{0%{transform:translateX(-14px);opacity:0}70%{transform:translateX(3px);opacity:1}100%{transform:translateX(0);opacity:1}}
+@keyframes dino-hop{0%,100%{transform:translateY(0)}35%{transform:translateY(-9px) rotate(-2deg)}70%{transform:translateY(-2px) rotate(1deg)}}
+.dino-arrive{animation:dino-arrival .6s ease-out both}.dino-celebrate{animation:dino-hop .8s ease-out 1}
+@media(max-width:1100px){.topbar-actions{gap:12px}.dino-top-help{font-size:.8rem}.topbar{padding-left:25px;padding-right:25px}}
+@media(max-width:870px){.nav-button{border-left:0;border-bottom:3px solid var(--nav-accent)}.dino-top-help{font-size:.875rem}}
+@media(max-width:650px){.dino-welcome{grid-template-columns:105px minmax(0,1fr);gap:15px;padding:20px 16px}.dino-welcome h2{font-size:1.15rem}.dino-welcome .eyebrow{font-size:.7rem}.dino-welcome p{font-size:.9rem}.dino-intro-actions .button{font-size:.875rem;padding:9px 12px}.topbar{height:auto;min-height:64px;flex-wrap:wrap;padding:10px 18px;gap:8px}.topbar-actions{flex-wrap:wrap;gap:10px}.dino-top-help{font-size:.8rem}.dino-dialog{padding:18px;max-height:calc(100dvh - 20px)}.dino-dialog-head{grid-template-columns:75px minmax(0,1fr);gap:12px}.dino-dialog-head .dino-close{grid-column:1/-1;justify-self:end;grid-row:1}.dino-dialog-portrait{grid-column:1;grid-row:2}.dino-dialog-head>div:nth-child(2){grid-column:2;grid-row:2}.dino-dialog-head h2{font-size:1.2rem}.dino-dialog-head .eyebrow{display:none}.dino-question-form{grid-template-columns:1fr}.dino-question-form label{grid-column:auto}.dino-answer{padding:16px!important}.dino-answer-tabs{gap:7px}.dino-answer-tabs button{padding:8px 9px}.quiz-dino-strip{padding:10px 16px;gap:14px}.quiz-dino-strip .discodocus-art{width:90px}.quiz-dino-copy{font-size:1rem}#quiz-view .page-heading{padding-right:85px}#quiz-view .page-heading:after{right:14px;width:50px;height:66px}}
+@media(prefers-reduced-motion:reduce){.dino-arrive,.dino-celebrate{animation:none!important}.discodocus-art,.discodocus-tail{transition:none!important;animation:none!important}}
+
+.dc-seal img{width:72px;height:80px;display:block}.dc-seal{display:block;width:72px;height:80px;margin:auto}
+
+@media(max-width:1100px){#saved-indicator{display:none}#account-name{margin-right:8px}}
+
+.dino-top-help,.dino-intro-actions .text-button{min-height:44px;display:inline-flex;align-items:center}
+
+.dc-dialog-top h2{flex:1;min-width:0}.dc-dialog-top .dc-dino{width:58px;flex:none}@media(max-width:650px){.dc-dialog-top{gap:10px}.dc-dialog-top .dc-dino{width:44px}}
