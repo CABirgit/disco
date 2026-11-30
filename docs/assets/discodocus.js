@@ -76,7 +76,7 @@
     for(const id of [...new Set(ids)]){const t=byId.get(id);if(t)choices.append(button(t.title,()=>show(id),'button secondary'));}
   }
   function show(id){
-    const t=byId.get(id);if(!t)return;selected=id;choices.replaceChildren();status.textContent='';content.replaceChildren(el('h3',t.title));
+    const t=byId.get(id);if(!t)return;selected=id;content.dataset.helpKind='grammar';choices.replaceChildren();status.textContent='';content.replaceChildren(el('h3',t.title));
     const tabs=el('div',null,'club-tab-tools dino-answer-tabs');
     for(const [value,name] of [['simple','Ganz einfach'],['steps','Schritt für Schritt'],['example','Mit Beispiel']]){const b=button(name,()=>{mode=value;show(id)},'');b.setAttribute('aria-pressed',String(mode===value));tabs.append(b);}content.append(tabs);
     const output=el('div',null,'dino-explanation');output.id='dino-explanation';
@@ -106,7 +106,7 @@
   helpButton(document.querySelector('#session-view .write-answer'));
   helpButton(document.querySelector('#reading-view .page-heading'));
   const intro=el('section',null,'panel dino-welcome');intro.id='discodocus-welcome';
-  const img=el('div',null,'dino-welcome-art');img.append(window.DiscoDocusArt.create('standing',{enter:true}));
+  const img=el('div',null,'dino-welcome-art');img.append(window.DiscoDocusArt.create('wave',{enter:true}));
   const introText=el('div');introText.append(el('p','DISCO + DIPLODOCUS','eyebrow'),el('h2','Ich bin Discodocus!'),el('p','Wenn du bei Latein feststeckst, bringen wir die Sache gemeinsam wieder ins Rollen.'));
   const introButtons=el('div',null,'dino-intro-actions');introButtons.append(button('Etwas erklären lassen',open,'button primary'),button('Alles klar',()=>{intro.hidden=true;try{localStorage.setItem(introKey(),'yes')}catch{}},'text-button'));introText.append(introButtons);intro.append(img,introText);document.querySelector('#home-view .page-heading').after(intro);
   const introKey=()=> 'disco:discodocus-intro:'+String(window.DiscoCloud.user?.id||'guest');
@@ -114,5 +114,5 @@
   const help=el('section',null,'panel dino-welcome dino-help-intro'),helpArt=el('div',null,'dino-welcome-art');helpArt.append(window.DiscoDocusArt.create('sitting'));const helpText=el('div');helpText.append(el('h2','Lerne Discodocus kennen'),el('p','Dein Lernbegleiter auf Rollschuhen erklärt dir Grammatik einfacher und mit passenden Beispielen.'),button('Discodocus fragen',open,'button primary'));help.append(helpArt,helpText);document.querySelector('#help-view .page-heading').after(help);
   const quiz=el('aside',null,'quiz-dino-strip');quiz.append(window.DiscoDocusArt.create('skating'),el('p','Bereit für deine nächste Runde?','quiz-dino-copy'));$('quiz-entry').prepend(quiz);
   window.addEventListener('disco:view',()=>{if(dialog.open)dialog.close();updateIntro()});window.addEventListener('disco:login',updateIntro);window.addEventListener('disco:logout',()=>{if(dialog.open)dialog.close();context={};});
-  window.DiscoDocus={open,matches};updateIntro();
+  const finishBuddy=window.DiscoDocusArt.create('relaxed');finishBuddy.classList.add('dino-finish-buddy');document.querySelector('#finish-view .finish-panel')?.prepend(finishBuddy);window.DiscoDocus={open,matches,showTopic:show,titleFor:id=>byId.get(id)?.title,close:()=>dialog.close()};updateIntro();
 })();

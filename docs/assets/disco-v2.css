@@ -1,0 +1,54 @@
+/* Distinct section palettes; grammar stays green, translation stays blue. */
+body[data-view=home],body[data-view=session],body[data-view=finish]{--area-accent:#166c63;--area-soft:#cce9df}
+body[data-view=progress]{--area-accent:#455c9b;--area-soft:#dce2f7}
+body[data-view=grammar],body[data-view=session][data-learning-area="Grammatik"]{--area-accent:#28733f;--area-soft:#cde8d3}
+body[data-view=reading],body[data-view=session][data-learning-area="Übersetzung"]{--area-accent:#285fa5;--area-soft:#d2e3fa}
+body[data-view=quiz]{--area-accent:#057e8b;--area-soft:#c4ecef}
+body[data-view=club]{--area-accent:#444f92;--area-soft:#dbdef7}
+body[data-view=account],body[data-view=help]{--area-accent:#237a70;--area-soft:#cdebe2}
+body[data-view=teacher]{--area-accent:#256b86;--area-soft:#cce6f0}
+.workspace{background:color-mix(in srgb,var(--area-soft) 85%,var(--paper))}
+.view .panel,.stat{background:color-mix(in srgb,var(--area-soft) 56%,var(--paper));border-color:color-mix(in srgb,var(--area-accent) 40%,var(--paper))}
+.page-heading,#quiz-view .page-heading{background:var(--area-accent);border-color:var(--area-accent);color:white;flex-wrap:wrap}
+.page-heading h1,.page-heading .eyebrow,.page-heading .intro{color:white}.page-heading .intro{opacity:.94}
+.page-heading .secondary{background:#fff;color:var(--area-accent);border-color:#ffffffb0}.page-heading .book-badge{background:#ffffff17;border-color:#ffffff80;color:white}
+.grammar-topic[data-group=Grundlagen],.grammar-topic[data-group=Formen],.grammar-topic[data-group=Satzbau]{border:1px solid #7eac8a;border-top:4px solid #438956;background:linear-gradient(140deg,#d6eedc,#eef8f0)}
+.grammar-topic[data-group=Grundlagen]:hover,.grammar-topic[data-group=Formen]:hover,.grammar-topic[data-group=Satzbau]:hover{background:#c7e7cf;border-color:#28733f}
+body[data-view=grammar] .grammar-example-label,body[data-view=grammar] .grammar-translate-title{color:#286c3e}
+body[data-view=grammar] #grammar-table thead th{background:#398450;color:#fff}body[data-view=grammar] #grammar-table tbody th{background:#d5ebda;color:#234f31}
+body[data-view=grammar] #grammar-table tbody tr:nth-child(even) td{background:#e2f1e6}body[data-view=grammar] #grammar-table td,body[data-view=grammar] #grammar-table table,body[data-view=grammar] #grammar-table th{border-color:#aecdb6}
+.dino-answer[data-help-kind=grammar]{background:#dcefe1;--area-accent:#28733f;--teal:#28733f;--area-soft:#dcefe1}
+.dino-answer[data-help-kind=grammar] .grammar-example{background:#f0f8f2;border-color:#438956}.dino-answer[data-help-kind=grammar] .grammar-example-label{color:#286c3e}
+.dino-search-section+ .dino-search-section{border-top:1px solid var(--line);padding-top:22px;margin-top:22px}.dino-search-section h3{margin-bottom:14px}
+.dino-search-link{text-align:left;justify-content:flex-start;margin:0 7px 9px 0;font-size:.94rem}.dino-search-page{margin:0 0 15px}.dino-search-page .field-help{margin-top:0}
+.dino-search-card{padding:14px;background:var(--paper);border:1px solid var(--line);border-radius:11px;margin:10px 0}.dino-search-card summary{cursor:pointer;font-weight:650;line-height:1.6}.dino-search-card .field-help{margin:8px 0}.dino-search-answer{margin-top:12px;line-height:1.7;overflow-wrap:anywhere}.dino-search-answer .vocab-head{font-size:1.2rem}.dino-search-answer table{max-width:100%;font-size:.875rem}
+.dino-help-launcher{position:fixed;z-index:70;bottom:calc(12px + env(safe-area-inset-bottom));right:17px;width:90px;height:104px;background:transparent;border:0;padding:0;cursor:pointer;border-radius:18px;-webkit-tap-highlight-color:transparent;touch-action:manipulation;filter:drop-shadow(0 4px 5px #1932472a)}
+.dino-help-launcher img{width:100%;height:100%;object-fit:contain;display:block;pointer-events:none}
+.dino-help-launcher:focus-visible{outline:3px solid var(--area-accent);outline-offset:5px;background:var(--paper)}
+
+.dino-help-launcher.munch 
+.workspace main{padding-bottom:130px}.footer{padding-right:120px;min-height:110px}
+.dino-finish-buddy{width:150px;margin:0 auto 20px}
+.dino-victory-run{position:fixed;z-index:160;left:0;top:40vh;width:210px;height:210px;pointer-events:none;animation:dino-victory 2.7s cubic-bezier(.24,.65,.78,.34) both;will-change:transform}
+.dino-victory-run img{display:block;width:100%;height:100%;object-fit:contain}
+@keyframes dino-victory{0%{transform:translateX(calc(100vw + 30px)) rotate(3deg)}25%{transform:translateX(72vw) translateY(-14px) rotate(-3deg)}65%{transform:translateX(20vw) translateY(5px) rotate(2deg)}100%{transform:translateX(-240px) rotate(-2deg)}}
+.dark body[data-view=home],.dark body[data-view=session],.dark body[data-view=finish]{--area-accent:#8fd8c2;--area-soft:#20483d}.dark body[data-view=progress]{--area-accent:#bdcafa;--area-soft:#313d60}
+.dark body[data-view=grammar],.dark body[data-view=session][data-learning-area="Grammatik"]{--area-accent:#9cdda9;--area-soft:#254b31}
+.dark body[data-view=reading],.dark body[data-view=session][data-learning-area="Übersetzung"]{--area-accent:#a6c9ff;--area-soft:#243e65}.dark body[data-view=quiz]{--area-accent:#8bdee5;--area-soft:#164a50}.dark body[data-view=club]{--area-accent:#c2c8ff;--area-soft:#343a65}
+.dark body[data-view=account],.dark body[data-view=help]{--area-accent:#9edcc9;--area-soft:#244b40}.dark body[data-view=teacher]{--area-accent:#a8dbf0;--area-soft:#244857}
+.dark .page-heading,.dark #quiz-view .page-heading{background:color-mix(in srgb,var(--area-accent) 25%,#142936);color:var(--ink)}.dark .page-heading h1,.dark .page-heading .eyebrow,.dark .page-heading .intro{color:var(--ink)}
+.dark .page-heading .secondary{color:var(--ink);background:var(--paper)}.dark .page-heading .book-badge{color:var(--ink)}
+.dark .grammar-topic[data-group=Grundlagen],.dark .grammar-topic[data-group=Formen],.dark .grammar-topic[data-group=Satzbau]{background:linear-gradient(140deg,#2b5136,#203f2a);border-color:#64976f}
+.dark .grammar-topic[data-group=Grundlagen]:hover,.dark .grammar-topic[data-group=Formen]:hover,.dark .grammar-topic[data-group=Satzbau]:hover{background:#30573b}
+.dark body[data-view=grammar] #grammar-table thead th{background:#376f46;color:#f2fff4}.dark body[data-view=grammar] #grammar-table tbody th,.dark body[data-view=grammar] #grammar-table tbody tr:nth-child(even) td{background:#264c32;color:var(--ink)}
+.dark body[data-view=grammar] .grammar-example-label,.dark body[data-view=grammar] .grammar-translate-title{color:#a8dfb5}.dark .dino-answer[data-help-kind=grammar]{background:#2a4d34;--area-accent:#a8dfb5;--teal:#a8dfb5;--area-soft:#2a4d34}.dark .dino-answer[data-help-kind=grammar] .grammar-example{background:#203f2a}.dark .dino-answer[data-help-kind=grammar] .grammar-example-label{color:#a8dfb5}
+@media(max-width:650px){.dino-help-launcher{width:70px;height:82px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom))}.footer{padding-right:92px;min-height:95px;gap:10px;flex-wrap:wrap}.dino-victory-run{width:150px;height:150px;top:42vh}.dino-finish-buddy{width:120px}.page-heading{gap:14px}#reading-view .page-heading h1{font-size:1.75rem}}
+@media(prefers-reduced-motion:reduce){.dino-victory-run{display:none!important}}
+
+.dino-help-launcher img{position:relative;z-index:1}
+
+.dino-search-card summary>.field-help{display:block;font-weight:400}.dino-search-answer{overflow-x:auto}
+
+@keyframes dino-nibble{0%,100%{transform:rotate(0)}40%{transform:rotate(-2deg) translateY(-1px)}75%{transform:rotate(1deg)}}.dino-help-launcher.munch img{animation:dino-nibble .28s ease-in-out 1}@media(prefers-reduced-motion:reduce){.dino-help-launcher.munch img{animation:none}}
+
+@media(min-width:901px){.reader-select{grid-template-columns:minmax(165px,.7fr) minmax(250px,2fr) minmax(200px,2fr)}}
