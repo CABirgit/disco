@@ -14,7 +14,7 @@
   function button(text,fn,cls='button secondary'){const b=el('button',cls,text);b.type='button';b.onclick=fn;return b;}
   function mount(){if(section?.isConnected)return true;const users=document.getElementById('teacher-users');if(!users)return false;section=el('section','panel tp-section');section.id='teacher-progress';section.setAttribute('aria-labelledby','tp-title');const parent=users.closest('section');parent?.parentNode.insertBefore(section,parent);return !!section.isConnected;}
   function date(value){if(value==null||value===0||value==='')return '—';const d=new Date(value);return Number.isNaN(d.getTime())?'—':new Intl.DateTimeFormat('de-AT',{dateStyle:'short',timeStyle:'short'}).format(d);}
-  function total(student,key){return (student.books||[]).reduce((sum,b)=>sum+count(b[key]),0)+count(student.reading?.[key])+count(student.grammar?.[key]);}
+  function total(student,key){return (student.books||[]).reduce((sum,b)=>sum+count(b[key]),0)+count(student.reading?.[key])+count(student.grammar?.[key])+count(student.culture?.[key]);}
   function displayName(s){return [s.firstName,s.lastName].filter(Boolean).join(' ').trim()||s.username||'Lernkonto';}
   function cell(tag,text,label){const n=el(tag,'',text);if(label)n.dataset.label=label;return n;}
   function metrics(source,includeKnown=false){
@@ -33,7 +33,7 @@
       const progress=el('progress');progress.max=100;progress.value=Math.min(100,count(b.percent));progress.setAttribute('aria-label',b.book+': '+Math.round(count(b.percent))+' Prozent bearbeitet');article.append(progress,metrics(b,true));
       if(b.lessons?.length)article.append(lessonTable(b));else article.append(el('p','tp-note','Keine Lektionen vorhanden.'));books.append(article);
     }
-    wrap.append(books);const extra=el('div','tp-extra');for(const[key,label]of [['grammar','Grammatik'],['reading','Übersetzungsübungen']]){const box=el('section','tp-activity');box.append(el('h3','',label),metrics(s[key],true));extra.append(box);}wrap.append(extra);return wrap;
+    wrap.append(books);const extra=el('div','tp-extra');for(const[key,label]of [['grammar','Grammatik'],['reading','Übersetzungsübungen'],['culture','Kulturkunde']]){const box=el('section','tp-activity');box.append(el('h3','',label),metrics(s[key],true));extra.append(box);}wrap.append(extra);return wrap;
   }
   function renderRows(){
     const host=section?.querySelector('.tp-results');if(!host)return;host.replaceChildren();if(!snapshot)return;

@@ -30,6 +30,8 @@
     $('dino-status').textContent='Discodocus sucht …';document.querySelector('.dino-topic-choices').replaceChildren();const host=$('dino-answer');host.dataset.helpKind='search';host.replaceChildren();
     let found=0;
     if(ids.length){const box=section('Einfacher erklärt');for(const id of ids){const topic=window.DISCO_HELP.topics.find(t=>t.id===id);const label=topic?.title||D.titleFor(id)||id.replace(/^role-/,'').replace(/-/g,' ');box.append(action(label,()=>D.showTopic(id)));found++;}host.append(box);}
+    const cultureHits=terms.length?(window.DISCO_CULTURE?.topics||[]).filter(t=>terms.every(w=>normal(t.title+' '+t.summary+' '+t.terms.map(x=>x.term).join(' ')).includes(w))).slice(0,4):[];
+    if(cultureHits.length){const box=section('Kulturkunde');for(const t of cultureHits){box.append(action(t.title,()=>{D.close();APP.showView('culture');window.DiscoCulture.openTopic(t.id)}));found++;}host.append(box);}
     const links=terms.length?pages.filter(p=>(!p.teacher||window.DiscoCloud.user?.role==='teacher')&&terms.some(t=>normal(p.title+' '+p.words).split(' ').some(w=>w===t||t.length>3&&w.startsWith(t)))):[];
     if(links.length){const box=section('Auf der Website');for(const p of links.slice(0,4)){const row=create('div',null,'dino-search-page');row.append(action(p.title,()=>siteHelp(p)),create('p',p.hint,'field-help'));box.append(row);found++;}host.append(box);}
     try{const all=terms.length?await index():[];if(mine!==ticket||uid!==window.DiscoCloud.user?.id||!$('discodocus-dialog').open)return;
