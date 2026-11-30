@@ -1,5 +1,8 @@
 (function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory(require('./figures.js'));else root.DiscoClub=factory(root.DiscoFigures);})(typeof globalThis!=='undefined'?globalThis:this,function(FIGURES){
 'use strict';
+const COSMETICS_RELEASED=false;
+const RELEASED_FIGURES=new Set('juno venus diana ceres vesta proserpina mars apollo neptune vulcan pluto bacchus cerberus hydra griffin nemean-lion dog elephant penguin whale minerva mercury phoenix jupiter wolf lion lupa pegasus minotaur medusa caesar'.split(' '));
+const availableFigures=()=>FIGURES.filter(f=>RELEASED_FIGURES.has(f.id));
 const TONES=['#f5d4bb','#e9b68d','#ce956b','#aa714d','#805036','#51372a'];
 const HAIR_COLORS=['#312a32','#684733','#a96a35','#d9bb73','#a9a6af'];
 const HAIRS=['crop','waves','bun','curls','short','none'];
@@ -37,6 +40,7 @@ function award(w,card,grade,previous,now=Date.now()){
 function owned(w,id){return CATALOG.some(i=>i.id===id&&(i.cost===0||w.purchases.includes(id)));}
 function purchase(w,id,now=Date.now()){
  const item=CATALOG.find(i=>i.id===id);if(!item)throw new Error('Dieses Extra gibt es nicht.');
+ if(item.cost>0&&!COSMETICS_RELEASED&&!owned(w,id))throw new Error('Dieses Extra ist noch nicht freigegeben.');
  if(!owned(w,id)&&balances(w).balance<item.cost)throw new Error('Dafür fehlen noch Beats.');
  const next={...w,purchases:owned(w,id)?w.purchases.slice():[...w.purchases,id],avatar:{...w.avatar,[item.type]:id},updated:now};return next;
 }
@@ -117,9 +121,9 @@ function animalSvg(a,f){const coat=COAT_COLORS[a.tone]||COAT_COLORS[2],eye=HAIR_
  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="Comicfigur"><rect x="5" y="5" width="190" height="190" rx="36" fill="${bg.color}"/>${back}<path d="M44 195v-28q0-30 42-35h28q42 5 42 35v28" fill="${outfit.color}"/><path d="M80 134q20 15 40 0" stroke="#ffffff70" stroke-width="4" fill="none"/>${ear}${head}${eyes}${face}<ellipse cx="65" cy="102" rx="8" ry="4" fill="#d995a4" opacity=".4"/><ellipse cx="135" cy="102" rx="8" ry="4" fill="#d995a4" opacity=".4"/>${extra}${deco}</svg>`;
 }
 function attributeSvg(f){const x=f.attribute;let d='';if(x==='laurel'||x==='grain')d='<path d="M67 56q5-23 21-22m45 22q-5-23-21-22" stroke="#8a9c62" stroke-width="7" fill="none" stroke-dasharray="7 3"/>';if(x==='crown'||x==='flowers')d='<path d="m65 53-2-20 18 10 18-18 18 18 20-10-3 20z" fill="#d7bb70" stroke="#8b764d" stroke-width="2"/>';if(x==='helmet')d='<path d="M60 74q-3-37 41-37 43 0 40 37l-14-6v-8H76v8z" fill="#a7b9c7" stroke="#4c5e72" stroke-width="2"/><path d="M85 37q12-26 31 1" stroke="#b25e64" stroke-width="10" fill="none"/>';if(x==='wingcap')d='<path d="M62 59q37-34 76 0" fill="#a6a7c9"/><path d="m64 55-24-14 8 22 15 9m73-17 24-14-8 22-15 9" fill="#e6e0ed" stroke="#a29db6" stroke-width="2"/>';if(x==='moon')d='<path d="M108 31q-15 15 3 25-27-3-24-21 7 5 21-4" fill="#e2cf9c"/>';if(x==='snakes')d='<g fill="none" stroke="#719b83" stroke-width="9" stroke-linecap="round"><path d="M69 65Q47 34 65 31q17 3 5 17m18 10Q71 13 90 17q15 5 0 19m24 22q19-45 26-30 8 20-9 17m1 20q26-17 27 0"/></g><g fill="#34465a"><circle cx="66" cy="31" r="2"/><circle cx="90" cy="17" r="2"/><circle cx="139" cy="28" r="2"/></g>';const symbols={bolt:'ϟ',trident:'♆',scroll:'≋',quill:'✎',rose:'✿',grapes:'●',hammer:'⚒',flame:'✦',sun:'☀',lyre:'♮',ring:'◉',dagger:'†',darkcloak:'◆',lionhood:'♌',twins:'••'};if(symbols[x])d+=`<text x="146" y="178" font-size="31" fill="${x==='bolt'?'#d7b95d':'#6e6089'}" text-anchor="middle">${symbols[x]}</text>`;return d;}
-function avatarSvg(a,options={}){a={...defaultAvatar(),...a};if(typeof window!=='undefined'&&window.DiscoAvatarArt?.has(a.figure))return window.DiscoAvatarArt.render(a,options);const f=FIGURES.find(f=>f.id===a.figure)||FIGURES.find(f=>f.id==='wolf');if(f.kind!=='human')return animalSvg(a,f);return humanSvg(a,options).replace('</svg>',attributeSvg(f)+'</svg>');}
+function avatarSvg(a,options={}){a={...defaultAvatar(),...a};if(typeof window!=='undefined'){if(window.DiscoAvatarArt){if(!RELEASED_FIGURES.has(a.figure))a.figure='wolf';return window.DiscoAvatarArt.render(a,options);}return '<svg viewBox="0 0 200 200" role="img" aria-label="Disco"><rect width="200" height="200" rx="30" fill="#dcebe9"/><text x="100" y="140" text-anchor="middle" font-family="Georgia,serif" font-size="130" fill="#193247">d</text></svg>';}const f=FIGURES.find(f=>f.id===a.figure)||FIGURES.find(f=>f.id==='wolf');if(f.kind!=='human')return animalSvg(a,f);return humanSvg(a,options).replace('</svg>',attributeSvg(f)+'</svg>');}
 
 function crewSvg(id){return avatarSvg({...defaultAvatar(),figure:id}).replace(/<\/svg>$/,'<rect x="7" y="7" width="186" height="186" rx="35" fill="none" stroke="#c6a15d" stroke-width="5"/></svg>');}
 
-return {FIGURES,COAT_COLORS,TONES,HAIR_COLORS,HAIRS,CATALOG,CREW,empty,defaultAvatar,balances,award,purchase,owned,clean,merge,everSeen,unlocked,avatarSvg,crewSvg};
+return {FIGURES,availableFigures,COSMETICS_RELEASED,RELEASED_FIGURES,COAT_COLORS,TONES,HAIR_COLORS,HAIRS,CATALOG,CREW,empty,defaultAvatar,balances,award,purchase,owned,clean,merge,everSeen,unlocked,avatarSvg,crewSvg};
 });

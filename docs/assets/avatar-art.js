@@ -48,6 +48,8 @@ function extra(a,meta){
  return `<g stroke="${stars?'#7a5c9c':'#51473e'}" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round">${shapes}${bridges}</g>`;
 }
 function render(a,options={}){
+ const preview=options.preview===true&&['localhost','127.0.0.1'].includes(location.hostname);a={...a};if(preview)a.__preview=true;else if(!window.DiscoClub?.COSMETICS_RELEASED){Object.assign(a,{outfit:'outfit-basic',eyes:'eyes-original',accessory:'accessory-none',background:'bg-studio'});}
+ if(!preview&&window.DiscoClub&&!window.DiscoClub.RELEASED_FIGURES.has(a.figure))a.figure='wolf';
  const meta=details(a);if(!meta)return '';const full=options.full===true,c=full?[0,0,1254,1254]:meta.crop,title=figure(a.figure)?.name||'Figur';const config=safe(JSON.stringify(a));
  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="${safe(title)}" class="avatar-art" data-avatar-look="${config}" ${full?'':'tabindex="0"'}><rect width="200" height="200" rx="30" fill="${background(a)}"/><svg x="8" y="8" width="184" height="184" viewBox="${c.join(' ')}" overflow="hidden"><image href="${src(a)}" width="1254" height="1254" data-avatar-image="${config}"/>${extra(a,meta)}</svg></svg>`;
 }
