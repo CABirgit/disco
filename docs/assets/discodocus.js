@@ -63,7 +63,7 @@
   }
   const dialog=el('dialog',null,'dino-dialog');dialog.id='discodocus-dialog';dialog.setAttribute('aria-labelledby','dino-title');
   const head=el('div',null,'dino-dialog-head'),portrait=el('div',null,'dino-dialog-portrait');portrait.append(window.DiscoDocusArt.create('sitting'));
-  const titleBox=el('div');titleBox.append(el('p','LATEIN LEICHTER VERSTEHEN','eyebrow'));const title=el('h2','Discodocus fragen');title.id='dino-title';titleBox.append(title,el('p','Ich erkläre dir Grammatik noch einmal einfacher.','field-help'));
+  const titleBox=el('div');titleBox.append(el('p','DEINE HILFE IN DISCO','eyebrow'));const title=el('h2','Discodocus fragen');title.id='dino-title';titleBox.append(title,el('p','Ich helfe dir beim Lernen und bei Fragen zu Disco.','field-help'));
   head.append(portrait,titleBox,button('Schließen',()=>dialog.close(),'button secondary dino-close'));
   const form=el('form',null,'dino-question-form'),label=el('label','Was möchtest du verstehen?','field-label');label.htmlFor='dino-question';
   const input=el('input');input.id='dino-question';input.type='search';input.maxLength=240;input.autocomplete='off';input.placeholder='Zum Beispiel: Was ist ein AcI?';
@@ -111,7 +111,7 @@
   const introButtons=el('div',null,'dino-intro-actions');introButtons.append(button('Etwas erklären lassen',open,'button primary'),button('Alles klar',()=>{intro.hidden=true;try{localStorage.setItem(introKey(),'yes')}catch{}},'text-button'));introText.append(introButtons);intro.append(img,introText);document.querySelector('#home-view .page-heading').after(intro);
   const introKey=()=> 'disco:discodocus-intro:'+String(window.DiscoCloud.user?.id||'guest');
   function updateIntro(){try{intro.hidden=localStorage.getItem(introKey())==='yes'}catch{intro.hidden=false}}
-  const help=el('section',null,'panel dino-welcome dino-help-intro'),helpArt=el('div',null,'dino-welcome-art');helpArt.append(window.DiscoDocusArt.create('sitting'));const helpText=el('div');helpText.append(el('h2','Lerne Discodocus kennen'),el('p','Dein Lernbegleiter auf Rollschuhen erklärt dir Grammatik einfacher und mit passenden Beispielen.'),button('Discodocus fragen',open,'button primary'));help.append(helpArt,helpText);document.querySelector('#help-view .page-heading').after(help);
+  const help=el('section',null,'panel dino-welcome dino-help-intro'),helpArt=el('div',null,'dino-welcome-art');helpArt.append(window.DiscoDocusArt.create('sitting'));const helpText=el('div');helpText.append(el('h2','Lerne Discodocus kennen'),el('p','Dein Lernbegleiter hilft dir bei Latein und bei den Funktionen von Disco.'),button('Discodocus fragen',open,'button primary'));help.append(helpArt,helpText);document.querySelector('#help-view .page-heading').after(help);
   const quiz=el('aside',null,'quiz-dino-strip');quiz.append(window.DiscoDocusArt.create('skating'),el('p','Bereit für deine nächste Runde?','quiz-dino-copy'));$('quiz-entry').prepend(quiz);
   window.addEventListener('disco:view',()=>{if(dialog.open)dialog.close();updateIntro()});window.addEventListener('disco:login',updateIntro);window.addEventListener('disco:logout',()=>{if(dialog.open)dialog.close();context={};});
   const finishBuddy=window.DiscoDocusArt.create('relaxed');finishBuddy.classList.add('dino-finish-buddy');document.querySelector('#finish-view .finish-panel')?.prepend(finishBuddy);window.DiscoDocus={open,matches,showTopic:show,titleFor:id=>byId.get(id)?.title,close:()=>dialog.close()};updateIntro();
