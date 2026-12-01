@@ -45,7 +45,7 @@ function award(w,card,grade,previous,now=Date.now()){
  const delta=(bits&1?1:0)+(bits&2?1:0)-(old&1?1:0)-(old&2?1:0);
  return {wallet:{...w,ledger:{...w.ledger,[key]:bits},updated:now},delta};
 }
-function owned(w,id,figure=w.avatar?.figure||'wolf'){const item=CATALOG.find(i=>i.id===id);return !!item&&eligible(item,figure)&&(item.cost===0||Object.hasOwn(purchaseRecords(w),purchaseKey(item,figure)));}
+function owned(w,id,figure=w.avatar?.figure||'wolf'){const item=CATALOG.find(i=>i.id===id);const records=purchaseRecords(w),alias={'glasses-honey':'glasses-round','headphones-teal':'headphones'}[id],legacy=alias&&CATALOG.find(i=>i.id===alias);return !!item&&eligible(item,figure)&&(item.cost===0||Object.hasOwn(records,purchaseKey(item,figure))||!!legacy&&Object.hasOwn(records,purchaseKey(legacy,figure)));}
 const BODY_SLOTS=['outfit','accessory','eyes','headwear','glasses','headphones','neckwear','hairDye','golden-hooves','golden-wingtips'];
 const BODY_KEYS=['tone','hair','hairColor',...BODY_SLOTS];
 function bodyLook(w,a,figure){const d=defaultAvatar(),result={};for(const k of BODY_KEYS)result[k]=d[k];if(Number.isInteger(a?.tone)&&a.tone>=0&&a.tone<TONES.length)result.tone=a.tone;if(HAIRS.includes(a?.hair))result.hair=a.hair;if(Number.isInteger(a?.hairColor)&&a.hairColor>=0&&a.hairColor<HAIR_COLORS.length)result.hairColor=a.hairColor;for(const type of BODY_SLOTS)if(CATALOG.some(i=>i.id===a?.[type]&&i.type===type&&eligible(i,figure))&&owned(w,a[type],figure))result[type]=a[type];return result;}
@@ -54,7 +54,7 @@ function selectFigure(w,figure,now=Date.now()){return withAvatar(w,{figure},{},n
 function purchase(w,id,now=Date.now(),figure=w.avatar?.figure||'wolf'){
  const item=CATALOG.find(i=>i.id===id);if(!item)throw new Error('Dieses Extra gibt es nicht.');if(!FIGURES.some(f=>f.id===figure))throw new Error('Diese Figur gibt es nicht.');if(!eligible(item,figure))throw new Error('Dieses Extra passt zu einer anderen Figur.');const already=owned(w,id,figure);
  if(item.cost>0&&!COSMETICS_RELEASED&&!already)throw new Error('Dieses Extra ist noch nicht freigegeben.');if(!already&&balances(w).balance<item.cost)throw new Error('Dafür fehlen noch Beats.');
- const records=purchaseRecords(w),purchaseCosts={...(w.purchaseCosts||{})};if(!already){records[purchaseKey(item,figure)]=item.cost;purchaseCosts[id]=item.cost;}let next={...w,purchaseRecords:records,purchaseCosts,purchases:[...new Set([...(w.purchases||[]),...(item.cost>0?[id]:[])])],updated:now};if(scopeFor(item.type)==='account'||figure===w.avatar.figure)next=withAvatar(next,{...next.avatar,[item.type]:id,...(['glasses','headphones'].includes(item.type)?{accessory:'accessory-none'}:{})},{},now);return next;
+ const records=purchaseRecords(w),purchaseCosts={...(w.purchaseCosts||{})};if(!already){records[purchaseKey(item,figure)]=item.cost;purchaseCosts[id]=item.cost;}let next={...w,purchaseRecords:records,purchaseCosts,purchases:[...new Set([...(w.purchases||[]),...(item.cost>0?[id]:[])])],updated:now};if(scopeFor(item.type)==='account'||figure===w.avatar.figure)next=withAvatar(next,{...next.avatar,[item.type]:id,...((item.type==='glasses'&&next.avatar.accessory?.startsWith('glasses-')||item.type==='headphones'&&next.avatar.accessory==='headphones')?{accessory:'accessory-none'}:{})},{},now);return next;
 }
 
 function clean(raw,rewardKeys){
