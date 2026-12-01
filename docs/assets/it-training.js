@@ -5,24 +5,59 @@
   const catalogue=$('it-catalogue'), detail=$('it-detail');
   const normalize=s=>String(s??'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu,' ').trim().replace(/\s+/g,' ');
   const make=(tag,text,cls)=>{const node=document.createElement(tag);if(text!=null)node.textContent=text;if(cls)node.className=cls;return node;};
-  const drafts=new Map(), filters=new Map();
-  let selected=null, owner='', graded=false, queue=[];
+  const drafts=new Map(), filters=new Map(), privateExercises=new Map();
+  let selected=null, owner='', graded=false, queue=[], queueContext=null, loadTicket=0;
   const textFor=e=>DATA.texts.find(t=>t.id===e.textId);
   const points=e=>e.maxPoints+' '+(e.maxPoints===1?'Punkt':'Punkte');
   const progress=e=>APP.getState().progress[e.progressId];
   function button(text,action,cls='button secondary'){const node=make('button',text,cls);node.type='button';node.onclick=action;return node;}
   function record(e,grade){if(graded)return;APP.reviewActivity(e,grade);graded=true;}
-  function list(){selected=null;detail.hidden=true;$('it-overview').hidden=false;render();}
+  function list(){loadTicket++;selected=null;detail.hidden=true;$('it-overview').hidden=false;render();}
+  const collectionFor=exercise=>exercise.sourceCollection||'disco';
+  const sourceLabel=text=>text.sourceCollection==='artes'?'Artes · Lektion '+text.lesson:text.sourceCollection==='mythology'?[text.author,text.work,text.passage].filter(Boolean).join(' · '):'Disco-Übungstext';
+  function scopeExercises(){
+    const collection=$('it-collection').value,lesson=$('it-lesson').value;
+    return DATA.exercises.filter(exercise=>(!collection||collectionFor(exercise)===collection)&&(!(collection==='artes'&&lesson)||exercise.lesson===Number(lesson)));
+  }
+  function matchesFilters(exercise){
+    const format=DATA.formats.find(format=>format.id===exercise.formatId),group=$('it-group').value,query=normalize($('it-search').value);
+    return(!group||format.group===group)&&(!query||normalize([format.id,format.title,exercise.title,exercise.prompt||'',textFor(exercise)?.title,sourceLabel(textFor(exercise))].join(' ')).includes(query));
+  }
   function render(){
-    catalogue.replaceChildren();const group=$('it-group').value,query=normalize($('it-search').value);let count=0;
-    for(const format of DATA.formats){
-      const exercises=DATA.exercises.filter(e=>e.formatId===format.id);
-      if(group&&format.group!==group||query&&!normalize([format.id,format.title,format.group,format.guide,...exercises.map(e=>e.title+' '+e.prompt+' '+textFor(e)?.title)].join(' ')).includes(query))continue;
-      const done=exercises.filter(e=>progress(e)?.reps>0).length,card=button('',()=>openFormat(format.id),'practice-card');card.dataset.formatId=format.id;
-      card.append(make('small',format.group),make('h2',format.id+' · '+format.title),make('p',format.guide),make('span',done+' / '+exercises.length+' Übungen bearbeitet · '+new Set(exercises.map(e=>e.textId)).size+' Texte','field-help'));
-      catalogue.append(card);count++;
+    catalogue.replaceChildren();const group=$('it-group').value,query=normalize($('it-search').value),scope=scopeExercises();let count=0;
+    const matches=(exercise,format)=>!query||normalize([format.id,format.title,exercise.title,exercise.prompt||'',textFor(exercise)?.title,sourceLabel(textFor(exercise))].join(' ')).includes(query);
+    if($('it-display').value==='texts'){
+      for(const text of DATA.texts){
+        const exercises=scope.filter(exercise=>exercise.textId===text.id).filter(exercise=>{const format=DATA.formats.find(f=>f.id===exercise.formatId);return(!group||format.group===group)&&matches(exercise,format);});
+        if(!exercises.length)continue;
+        const done=exercises.filter(exercise=>progress(exercise)?.reps>0).length,card=button('',()=>openText(text.id),'practice-card');card.dataset.textId=text.id;
+        card.append(make('small',sourceLabel(text)),make('h2',text.title),make('p',exercises.length+' Aufgaben zu diesem Text'),make('span',done+' / '+exercises.length+' Übungen bearbeitet','field-help'));catalogue.append(card);count++;
+      }
+      $('it-count').textContent=count+' Texte · '+scope.length+' Übungen in dieser Textsammlung';
+    }else{
+      for(const format of DATA.formats){
+        const exercises=scope.filter(exercise=>exercise.formatId===format.id);
+        if(!exercises.length||group&&format.group!==group||query&&!exercises.some(exercise=>matches(exercise,format)))continue;
+        const done=exercises.filter(exercise=>progress(exercise)?.reps>0).length,card=button('',()=>openFormat(format.id),'practice-card');card.dataset.formatId=format.id;
+        card.append(make('small',format.group),make('h2',format.id+' · '+format.title),make('p',format.guide),make('span',done+' / '+exercises.length+' Übungen bearbeitet · '+new Set(exercises.map(exercise=>exercise.textId)).size+' Texte','field-help'));catalogue.append(card);count++;
+      }
+      $('it-count').textContent=count+' von '+DATA.formats.length+' Aufgabenformaten · '+scope.length+' Übungen in dieser Textsammlung';
     }
-    $('it-count').textContent=count+' von '+DATA.formats.length+' Aufgabenformaten · '+DATA.exercises.length+' Übungen';
+    if(!count)catalogue.append(make('p','Für diese Auswahl gibt es keine passenden Aufgaben. Ändere die Textsammlung, Lektion oder Suche.','it-empty'));
+  }
+  function returnToQueue(formatId){if(queueContext?.type==='text')openText(queueContext.id);else openFormat(formatId);}
+  function openText(id){
+    const text=DATA.texts.find(text=>text.id===id);if(!text)return;
+    loadTicket++;selected={text:id};queueContext={type:'text',id};detail.replaceChildren();detail.hidden=false;$('it-overview').hidden=true;
+    detail.append(button('Zurück zur Textauswahl',list,'text-button practice-back'));
+    const panel=make('section',null,'panel'),heading=make('h2',text.title);heading.tabIndex=-1;panel.append(make('p',sourceLabel(text),'eyebrow'),heading,make('p','Wähle eine Aufgabe. Nach jeder Übung findest du eine Lösung, Prüfkriterien und eine Erklärung.','intro'));
+    const exercises=scopeExercises().filter(exercise=>exercise.textId===id).filter(matchesFilters);queue=exercises.map(exercise=>exercise.id);
+    for(const exercise of exercises){
+      const format=DATA.formats.find(format=>format.id===exercise.formatId),choice=button('',()=>openExercise(exercise.id),'it-exercise-choice');choice.dataset.exerciseId=exercise.id;
+      const state=progress(exercise),status=!state?.reps?'Noch nicht bearbeitet':state.lastGrade==='again'?'Noch üben':'Bearbeitet';
+      choice.append(make('strong',exercise.title),make('span',format.id+' · '+format.title+' · '+points(exercise)+' · '+status));panel.append(choice);
+    }
+    detail.append(panel);heading.focus({preventScroll:true});window.scrollTo({top:0,behavior:'instant'});
   }
   function guide(format){
     const box=make('details',null,'it-guide');box.append(make('summary','So gehst du bei diesem Format vor'),make('p',format.guide));
@@ -30,17 +65,17 @@
   }
   function openFormat(id){
     const format=DATA.formats.find(f=>f.id===id);if(!format)return;
-    selected={format:id};detail.replaceChildren();detail.hidden=false;$('it-overview').hidden=true;
+    loadTicket++;selected={format:id};queueContext={type:'format',id};detail.replaceChildren();detail.hidden=false;$('it-overview').hidden=true;
     detail.append(button('Zu allen Aufgabenformaten',list,'text-button practice-back'));
     const panel=make('section',null,'panel'),heading=make('h2',format.id+' · '+format.title);heading.tabIndex=-1;
-    const exercises=DATA.exercises.filter(e=>e.formatId===id),textIds=[...new Set(exercises.map(e=>e.textId))];
+    const exercises=scopeExercises().filter(e=>e.formatId===id).filter(matchesFilters),textIds=[...new Set(exercises.map(e=>e.textId))];
     panel.append(make('p',format.group,'eyebrow'),heading,make('p',format.guide,'intro'),make('p',exercises.length+' Übungen auf '+textIds.length+' verschiedenen Textgrundlagen. Jede Übung enthält eine Lösung und eine Erklärung.','field-help'),guide(format));
     const current=filters.get(id)||{text:'',status:''},filterBox=make('div',null,'practice-filters it-format-filters');
     function select(labelText,filterKey,options){
       const label=make('label',labelText),control=make('select');control.dataset.filter=filterKey;control.setAttribute('aria-label',labelText);
       for(const[value,text]of options)control.append(new Option(text,value));control.value=current[filterKey];label.append(control);filterBox.append(label);return control;
     }
-    const textFilter=select('Textgrundlage','text',[['','Alle Texte'],...textIds.map(id=>[id,DATA.texts.find(t=>t.id===id).title])]);
+    const textFilter=select('Textgrundlage','text',[['','Alle Texte'],...textIds.map(id=>{const text=DATA.texts.find(t=>t.id===id);return[id,(text.sourceCollection==='artes'?'Lektion '+text.lesson+' · ':'')+text.title];})]);
     const statusFilter=select('Lernstand','status',[['','Alle Übungen'],['new','Noch nicht bearbeitet'],['again','Noch üben']]);
     const count=make('p',null,'field-help'),choices=make('div',null,'it-exercise-list');count.setAttribute('role','status');
     function update(){
@@ -50,7 +85,7 @@
       for(const e of matching){
         const choice=button('',()=>openExercise(e.id),'it-exercise-choice');choice.dataset.exerciseId=e.id;
         const state=progress(e),status=!state?.reps?'Noch nicht bearbeitet':state.lastGrade==='again'?'Noch üben':'Bearbeitet';
-        choice.append(make('strong',e.title),make('span',textFor(e).title+' · '+points(e)+' · '+status));choices.append(choice);
+        choice.append(make('strong',e.title),make('span',sourceLabel(textFor(e))+' · '+textFor(e).title+' · '+points(e)+' · '+status));choices.append(choice);
       }
       if(!matching.length)choices.append(make('p','Für diese Auswahl gibt es derzeit keine Übungen. Ändere den Text oder den Lernstand.','it-empty'));
     }
@@ -58,8 +93,12 @@
   }
   function textCard(text,kind){
     const section=make('section',null,'panel it-source');section.append(make('p',kind,'eyebrow'),make('h3',text.title));
+    if(text.sourceNote)section.append(make('p',text.sourceNote,'field-help'));
+    if(text.sourceContext)section.append(make('p',text.sourceContext,'it-source-context'));
+    if(text.author){const citation=make('p',[text.author,text.work,text.passage].filter(Boolean).join(' · '),'field-help');if(/^https:\/\//.test(text.sourceUrl||'')){const link=make('a','Originalquelle öffnen');link.href=text.sourceUrl;link.target='_blank';link.rel='noopener noreferrer';citation.append(document.createTextNode(' · '),link);}section.append(citation);}
     if(text.latin){
-      const lines=text.lines?.length?text.lines:text.latin.split(/\n+/).filter(Boolean),ol=make('ol',null,'it-latin-lines');for(const line of lines)ol.append(make('li',line));section.append(ol);
+      const lines=text.lines?.length?text.lines:text.latin.split(/\n+/).filter(Boolean),ol=make('ol',null,'it-latin-lines');for(const[index,line]of lines.entries()){const item=make('li');if(text.speakers?.[index])item.append(make('span',text.speakers[index]+': ','it-speaker'));item.append(document.createTextNode(line));ol.append(item);}section.append(ol);
+      if(text.referenceNotes?.length){const notes=make('details');notes.append(make('summary','Hinweise zum Buchwortlaut'));for(const note of text.referenceNotes)notes.append(make('p','Zeile '+note.line+': '+note.note));section.append(notes);}
       if(text.glossary?.length){const box=make('details'),dl=make('dl',null,'it-glossary');box.append(make('summary','Vokabelangaben'));for(const term of text.glossary)dl.append(make('dt',term.term),make('dd',term.meaning));box.append(dl);section.append(box);}
       section.append(make('p',text.kind||'Disco-Übungstext','field-help'));
     }else for(const paragraph of(text.text||'').split(/\n+/))section.append(make('p',paragraph));
@@ -69,14 +108,33 @@
     const illustration=window.DiscoITImages.render(id,DATA.images?.find(image=>image.id===id)),figure=make('figure',null,'it-image');
     figure.innerHTML=illustration.svg;figure.append(make('figcaption',illustration.caption));return figure;
   }
-  function openExercise(id){
-    const exercise=DATA.exercises.find(e=>e.id===id),format=DATA.formats.find(f=>f.id===exercise?.formatId);if(!exercise||!format)return;
-    if(!queue.includes(id))queue=DATA.exercises.filter(e=>e.formatId===format.id).map(e=>e.id);
+  async function privateRequest(id,uid){
+    if(!uid)throw Error('Melde dich bei Disco an, um die Artes-Aufgabe zu öffnen.');
+    const path='/api/it/'+id,key=new URL('offline-it/'+uid+path,document.baseURI).href;let cache=null;
+    try{if('caches'in window)cache=await caches.open('disco-private-it-v1');}catch{}
+    try{const data=await window.DiscoCloud.api(path);if(uid!==window.DiscoCloud?.user?.id)throw Error('Das Konto wurde gewechselt.');try{if(cache)await cache.put(key,new Response(JSON.stringify(data),{headers:{'Content-Type':'application/json'}}));}catch{}return data;}
+    catch(error){if([401,403,404].includes(error.status)||uid!==window.DiscoCloud?.user?.id)throw error;let saved=null;try{if(cache)saved=await cache.match(key);}catch{}if(saved)return saved.json();throw error;}
+  }
+  async function openExercise(id){
+    const exercise=DATA.exercises.find(exercise=>exercise.id===id),format=DATA.formats.find(format=>format.id===exercise?.formatId);if(!exercise||!format)return;
+    if(!queue.includes(id)){queue=scopeExercises().filter(exercise=>exercise.formatId===format.id).map(exercise=>exercise.id);queueContext={type:'format',id:format.id};}
+    const ticket=++loadTicket,uid=window.DiscoCloud?.user?.id||'';selected={format:format.id,exercise:id};
+    if(!exercise.privateContent){renderExercise(exercise,format);return;}
+    detail.replaceChildren(button('Zurück zur Aufgabenauswahl',()=>returnToQueue(format.id),'text-button practice-back'),make('p','Text und Aufgabe werden geladen …','panel'));detail.hidden=false;$('it-overview').hidden=true;
+    try{
+      const payload=privateExercises.get(id)||await privateRequest(id,uid);
+      if(ticket!==loadTicket||uid!==(window.DiscoCloud?.user?.id||''))return;
+      if(payload.exercise?.id!==id||payload.exercise.textId!==exercise.textId||payload.exercise.formatId!==exercise.formatId||payload.text?.id!==exercise.textId)throw Error('Die Aufgabe konnte nicht richtig zugeordnet werden.');
+      privateExercises.set(id,payload);renderExercise({...exercise,...payload.exercise},format,payload);
+    }catch(error){if(ticket!==loadTicket)return;const panel=make('section',null,'panel');panel.append(make('h2',exercise.title),make('p',error.message),button('Erneut versuchen',()=>openExercise(id)));detail.replaceChildren(button('Zurück zur Aufgabenauswahl',()=>returnToQueue(format.id),'text-button practice-back'),panel);}
+  }
+  function renderExercise(exercise,format,payload){
+    const id=exercise.id;
     selected={format:format.id,exercise:id};graded=false;detail.replaceChildren();detail.hidden=false;$('it-overview').hidden=true;
-    detail.append(button('Zurück zu '+format.title,()=>openFormat(format.id),'text-button practice-back'));
+    detail.append(button(queueContext?.type==='text'?'Zurück zu den Aufgaben dieses Textes':'Zurück zu '+format.title,()=>returnToQueue(format.id),'text-button practice-back'));
     const heading=make('section',null,'panel it-task-heading'),title=make('h2',exercise.title);title.tabIndex=-1;
     heading.append(make('p',format.id+' · '+format.title,'eyebrow'),title,make('p','Übung '+(queue.indexOf(id)+1)+' von '+queue.length+' in deiner Auswahl','field-help'),make('p',exercise.prompt,'intro'),make('p',points(exercise)+(exercise.wordLimit?' · höchstens '+exercise.wordLimit+' Wörter':''),'field-help'),guide(format));detail.append(heading);
-    const layout=make('div',null,'it-task-layout'),sources=make('div',null,'it-sources'),text=textFor(exercise),comparison=DATA.comparisonTexts?.find(t=>t.id===exercise.comparisonTextId);
+    const layout=make('div',null,'it-task-layout'),sources=make('div',null,'it-sources'),text=payload?.text||textFor(exercise),comparison=payload?.comparisonTexts?.find(text=>text.id===exercise.comparisonTextId)||DATA.comparisonTexts?.find(text=>text.id===exercise.comparisonTextId);
     if(text)sources.append(textCard(text,'Interpretationstext'));if(comparison)sources.append(textCard(comparison,'Vergleichstext'));if(exercise.imageId)sources.append(imageCard(exercise.imageId));
     const form=make('form',null,'panel it-answer-form');form.noValidate=true;const controls=[],saved=drafts.get(id)||{};
     for(const[fieldIndex,field]of exercise.fields.entries()){
@@ -125,9 +183,9 @@
       if(exercise.modelAnswer)feedback.append(make('h4','Musterlösung'),make('p',exercise.modelAnswer));
       feedback.append(make('h4','Warum diese Lösung passt'),make('p',exercise.explanation));if(exercise.scoringNote)feedback.append(make('p',exercise.scoringNote,'field-help'));
       if(text?.translation){const translation=make('details');translation.append(make('summary','Übersetzung des Übungstextes ansehen'),make('p',text.translation));feedback.append(translation);}
-      const nextId=queue[queue.indexOf(id)+1],next=button(nextId?'Nächste Übung mit einem anderen Text':'Weitere Übungen wählen',()=>nextId?openExercise(nextId):openFormat(format.id),'button primary');
+      const nextId=queue[queue.indexOf(id)+1],next=button(nextId?'Nächste Übung mit einem anderen Text':'Weitere Übungen wählen',()=>nextId?openExercise(nextId):returnToQueue(format.id),'button primary');
       // Beim Satzgefüge können mehrere Übungen denselben Text verwenden.
-      if(nextId&&DATA.exercises.find(e=>e.id===nextId)?.textId===exercise.textId)next.textContent='Nächste Übung';
+      if(nextId&&DATA.exercises.find(e=>e.id===nextId)?.textId===exercise.textId)next.textContent='Nächste Aufgabe zu diesem Text';
       if(automatic){record(exercise,correct?'good':'again');feedback.append(make('p',correct?'Richtig gelöst und gespeichert.':'Als „Noch üben“ gespeichert. Die Begründung hilft dir beim nächsten Versuch.','field-help'));}
       else{
         next.disabled=true;feedback.append(make('h4','Prüfe deine offene Antwort'));const rubric=make('ul',null,'it-rubric');
@@ -142,7 +200,10 @@
     title.focus({preventScroll:true});window.scrollTo({top:0,behavior:'instant'});
   }
   for(const group of new Set(DATA.formats.map(f=>f.group)))$('it-group').append(new Option(group,group));
-  $('it-group').onchange=render;$('it-search').oninput=render;
-  window.DiscoIT={open(){const uid=window.DiscoCloud?.user?.id||'';if(uid!==owner){owner=uid;drafts.clear();filters.clear();queue=[];list();}else if(!selected)render();},openFormat,openExercise};
-  window.addEventListener('disco:logout',()=>{owner='';selected=null;graded=false;queue=[];drafts.clear();filters.clear();detail.replaceChildren();detail.hidden=true;$('it-overview').hidden=false;catalogue.replaceChildren();});
+  for(const lesson of DATA.artesLessons||[])$('it-lesson').append(new Option('Lektion '+lesson.lesson+' · '+lesson.title,String(lesson.lesson)));
+  $('it-collection').onchange=()=>{const artes=$('it-collection').value==='artes';$('it-lesson-filter').hidden=!artes;$('it-lesson').value='';$('it-display').value=$('it-collection').value?'texts':'formats';render();};
+  $('it-group').onchange=render;$('it-lesson').onchange=render;$('it-display').onchange=render;$('it-search').oninput=render;
+  function clearPrivate(){loadTicket++;privateExercises.clear();drafts.clear();filters.clear();queue=[];queueContext=null;}
+  window.DiscoIT={open(){const uid=window.DiscoCloud?.user?.id||'';if(uid!==owner){owner=uid;clearPrivate();list();}else if(!selected)render();},openFormat,openText,openExercise};
+  window.addEventListener('disco:logout',()=>{owner='';selected=null;graded=false;clearPrivate();detail.replaceChildren();detail.hidden=true;$('it-overview').hidden=false;catalogue.replaceChildren();});
 })();
