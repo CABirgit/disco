@@ -1,7 +1,7 @@
 /* One distinctive pose for each main section; the character stays Discodocus. */
 (()=>{
  'use strict';
- const poses={home:'wave',progress:'standing',grammar:'grammar',culture:'relaxed',reading:'reading',quiz:'skating',club:'collection',account:'sitting',help:'question',teacher:'relaxed'};
+ const poses={home:'wave',progress:'standing',grammar:'grammar',culture:'relaxed',games:'skating',it:'reading',reading:'reading',quiz:'skating',club:'collection',account:'sitting',help:'question',teacher:'relaxed'};
  for(const[view,pose]of Object.entries(poses)){
   const heading=document.querySelector('#'+view+'-view>.page-heading');if(!heading)continue;
   const host=document.createElement('div');host.className='section-dino';host.dataset.sectionPose=pose;heading.classList.add('has-section-dino');heading.append(host);
