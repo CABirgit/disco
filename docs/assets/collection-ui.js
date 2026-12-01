@@ -83,9 +83,15 @@
   function rarity(c) { return RARITIES.find(r => r.id === c.rarity)?.name || ''; }
   function art(c) {
     const C = window.DiscoClub;
-    if (!c.revealedAt || !c.figureId || !C?.RELEASED_FIGURES?.has(c.figureId)) return null;
+    if (!c.revealedAt || !c.figureId) return null;
     const wrap = el('div','dc-card-art');
-    wrap.innerHTML = C.avatarSvg({...C.defaultAvatar(),figure:c.figureId},{full:true});
+    const figure=window.DiscoWardrobeData?.figures.find(f=>f.id===c.figureId),src=figure&&window.DiscoWardrobeData.images[figure.baseAsset];
+    if(src){
+      const image=el('img');image.src=src;image.alt='';image.loading='eager';image.decoding='async';
+      image.onerror=()=>{image.hidden=true;if(wrap.dataset.imageError)return;wrap.dataset.imageError='true';const retry=button('Bild erneut laden',event=>{event.stopPropagation();image.hidden=false;image.src=src+(src.includes('?')?'&':'?')+'retry='+Date.now();delete wrap.dataset.imageError;retry.remove();},'text-button');const holder=wrap.closest('.dc-card-button')?.parentElement;if(holder)holder.append(retry);};
+      wrap.append(image);
+    }else if(C?.RELEASED_FIGURES?.has(c.figureId))wrap.innerHTML=C.avatarSvg({...C.defaultAvatar(),figure:c.figureId},{full:true});
+    else return null;
     // The card itself owns the accessible action; prevent the avatar's document click handler opening two dialogs.
     wrap.setAttribute('aria-hidden','true'); for (const n of wrap.querySelectorAll('[tabindex]')) n.removeAttribute('tabindex');
     return wrap;
@@ -221,7 +227,7 @@
     top.append(title);if(c.revealedAt&&window.DiscoDocusArt){const buddy=window.DiscoDocusArt.create('skating');buddy.classList.add('dc-dino','dino-celebrate');top.append(buddy);}top.append(button('Schließen',()=>dialog.close(),'dc-dialog-close'));dialog.append(top);
     const face=el('div','dc-reveal-card '+(c.revealedAt ? 'dc-rarity-'+(c.rarity||'bronze') : 'dc-sealed'));
     if(c.revealedAt) {
-      const image=art(c);if(image){const b=button(name(c)+' ganz ansehen',()=>{dialog.close();openFigure(c);},'dc-card-button');b.setAttribute('aria-label',b.textContent);b.textContent='';b.append(image);face.append(b);}
+      const image=art(c);if(image){const b=button(name(c)+' ganz ansehen',()=>{dialog.close();openFigure(c);},'dc-card-button');b.setAttribute('aria-label',b.textContent);b.textContent='';b.append(image);face.append(b);}else face.append(button('Figurenbilder aktualisieren',()=>window.DiscoUpdate?.refresh(),'button secondary'));
       face.append(el('p','dc-rarity-label',rarity(c)),el('h3','',name(c)));
       dialog.append(el('p','dc-dialog-copy','Diese Karte gehört jetzt zu deiner Sammlung.'));
     } else {

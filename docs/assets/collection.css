@@ -22,3 +22,5 @@
 .avatar-dialog.dc-card-view #avatar-dialog-picture>svg>rect{fill:transparent}
 .avatar-dialog.dc-card-view .field-help{color:#526475}
 .avatar-dialog.dc-rarity-holo #avatar-dialog-picture{background:linear-gradient(130deg,#c8e8dd,#d0ddf8 35%,#edd0e7 65%,#f3e5b3)}
+
+.dc-card-art>img{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:contain;pointer-events:none}.dc-card-art{position:relative}.dc-card-art>.text-button{position:absolute;inset:auto 10px 10px;padding:12px;background:var(--paper);border-radius:8px}
