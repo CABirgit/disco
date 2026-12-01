@@ -1,25 +1,148 @@
-/* IT-Training: geschlossene Antworten prüfen, offene Antworten mit Kriterien vergleichen. */
-(()=>{'use strict';const APP=window.Disco,DATA=window.DISCO_PRACTICE.it,$=id=>document.getElementById(id),catalog=$('it-catalogue'),detail=$('it-detail'),norm=s=>String(s??'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu,' ').trim().replace(/\s+/g,' '),make=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e;};let selected=null,owner='',graded=false;
-const labelLevel='Latein · vierjährig';function button(text,fn,cls='button secondary'){const b=make('button',text,cls);b.type='button';b.onclick=fn;return b;}
-function record(e,grade){if(graded)return;graded=true;APP.reviewActivity(e,grade);}
-function list(){selected=null;detail.hidden=true;$('it-overview').hidden=false;render();}
-function render(){catalog.replaceChildren();const group=$('it-group').value,query=norm($('it-search').value);let count=0;for(const f of DATA.formats){const exercises=DATA.exercises.filter(e=>e.formatId===f.id);if(group&&f.group!==group||query&&!norm([f.id,f.title,f.group,f.guide,...exercises.map(e=>e.title+' '+e.prompt)].join(' ')).includes(query))continue;const done=exercises.filter(e=>APP.getState().progress[e.progressId]?.reps>0).length,b=button('',()=>openFormat(f.id),'practice-card');b.dataset.formatId=f.id;b.append(make('small',f.group),make('h2',f.id+' · '+f.title),make('p',f.guide),make('span',done+' / '+exercises.length+' Übungen bearbeitet','field-help'));catalog.append(b);count++;}$('it-count').textContent=count+' von '+DATA.formats.length+' Aufgabenformaten · '+DATA.exercises.length+' Übungen';}
-function guide(f){const box=make('details',null,'it-guide');box.append(make('summary','So gehst du bei diesem Format vor'),make('p',f.guide));if(f.pitfalls){const ul=make('ul');for(const text of Array.isArray(f.pitfalls)?f.pitfalls:[f.pitfalls])ul.append(make('li',text));box.append(ul);}return box;}
-function openFormat(id){const f=DATA.formats.find(f=>f.id===id);if(!f)return;selected={format:id};detail.replaceChildren();detail.hidden=false;$('it-overview').hidden=true;detail.append(button('Zu allen Aufgabenformaten',list,'text-button practice-back'));const panel=make('section',null,'panel'),h=make('h2',f.id+' · '+f.title);h.tabIndex=-1;panel.append(make('p',f.group,'eyebrow'),h,make('p',f.guide,'intro'),guide(f));const exercises=DATA.exercises.filter(e=>e.formatId===id);for(const e of exercises){const b=button('',()=>openExercise(e.id),'it-exercise-choice');b.dataset.exerciseId=e.id;b.append(make('strong',e.title),make('span',e.maxPoints+' Punkte · '+(DATA.texts.find(t=>t.id===e.textId)?.title||labelLevel)));panel.append(b);}detail.append(panel);h.focus({preventScroll:true});window.scrollTo({top:0,behavior:'instant'});}
-function textCard(t,kind){const section=make('section',null,'panel it-source'),h=make('h3',t.title);section.append(make('p',kind,'eyebrow'),h);if(t.latin){const lines=t.lines?.length?t.lines:t.latin.split(/\n+/).filter(Boolean),ol=make('ol',null,'it-latin-lines');for(const line of lines)ol.append(make('li',line));section.append(ol);if(t.glossary?.length){const d=make('details'),dl=make('dl',null,'it-glossary');d.append(make('summary','Vokabelangaben'));for(const term of t.glossary)dl.append(make('dt',term.term),make('dd',term.meaning));d.append(dl);section.append(d);}section.append(make('p',t.kind||'Disco-Übungstext','field-help'));}else for(const paragraph of(t.text||'').split(/\n+/))section.append(make('p',paragraph));return section;}
-function imageCard(){const fig=make('figure',null,'it-image');fig.innerHTML='<svg viewBox="0 0 640 360" role="img" aria-label="Vier markierte Elemente: 1 Fluss, 2 Brücke, 3 Person am Ufer, 4 Baum"><rect width="640" height="360" fill="#e2f2ef"/><path d="M0 228Q150 204 290 232T640 230V360H0Z" fill="#75bdd0"/><path d="M0 268Q170 247 330 275T640 265M0 314Q160 292 330 319T640 310" fill="none" stroke="#d7f0f3" stroke-width="5"/><path d="M200 225V169Q320 98 440 169V225H408Q320 158 232 225Z" fill="#b58b61" stroke="#715a41" stroke-width="4"/><path d="M198 167Q320 90 442 167" fill="none" stroke="#715a41" stroke-width="8"/><path d="M552 216V99" stroke="#7a624b" stroke-width="18"/><path d="M506 130Q482 79 531 64Q554 20 583 67Q630 63 614 115Q616 159 561 153Q525 164 506 130Z" fill="#69a987" stroke="#396b58" stroke-width="4"/><circle cx="110" cy="147" r="17" fill="#c79570" stroke="#594f46" stroke-width="3"/><path d="M92 176H127L139 222H79Z" fill="#8d74aa" stroke="#594f46" stroke-width="3"/><path d="M96 222L90 248M121 222L128 248M91 184L68 211M126 184L151 204" stroke="#594f46" stroke-width="6" stroke-linecap="round"/><g fill="#173e53" stroke="#fff" stroke-width="2"><circle cx="340" cy="290" r="19"/><circle cx="324" cy="142" r="19"/><circle cx="62" cy="147" r="19"/><circle cx="571" cy="63" r="19"/></g><g fill="white" font-family="system-ui" font-size="20" text-anchor="middle"><text x="340" y="297">1</text><text x="324" y="149">2</text><text x="62" y="154">3</text><text x="571" y="70">4</text></g></svg>';fig.append(make('figcaption','1 Fluss · 2 Brücke · 3 Person am Ufer · 4 Baum. Lernillustration für diese Übung.'));return fig;}
-function openExercise(id){const e=DATA.exercises.find(e=>e.id===id),f=DATA.formats.find(f=>f.id===e?.formatId);if(!e||!f)return;selected={format:f.id,exercise:e.id};graded=false;detail.replaceChildren();detail.hidden=false;$('it-overview').hidden=true;detail.append(button('Zurück zu '+f.title,()=>openFormat(f.id),'text-button practice-back'));const heading=make('section',null,'panel it-task-heading'),h=make('h2',e.title);h.tabIndex=-1;heading.append(make('p',f.id+' · '+f.title,'eyebrow'),h,make('p',e.prompt,'intro'),make('p',e.maxPoints+' '+(e.maxPoints===1?'Punkt':'Punkte')+(e.wordLimit?' · höchstens '+e.wordLimit+' Wörter':''),'field-help'),guide(f));detail.append(heading);const layout=make('div',null,'it-task-layout'),sources=make('div',null,'it-sources'),t=DATA.texts.find(t=>t.id===e.textId),compare=DATA.comparisonTexts?.find(t=>t.id===e.comparisonTextId);if(t)sources.append(textCard(t,'Interpretationstext'));if(compare)sources.append(textCard(compare,'Vergleichstext'));if(e.imageId)sources.append(imageCard());const form=make('form',null,'panel it-answer-form');form.noValidate=true;const controls=[],fieldNodes=[];
- for(const field of e.fields){const box=make('fieldset',null,'it-answer-field'),legend=make('legend',field.label);box.append(legend);const values=[];if(['radio','checkboxes'].includes(field.type)){for(const opt of field.options||[]){const option=typeof opt==='string'?{id:opt,label:opt}:opt,l=make('label',null,'practice-option'),input=make('input');input.type=field.type==='radio'?'radio':'checkbox';input.name=e.id+'-'+field.id;input.value=option.id;l.append(input,document.createTextNode(option.label));box.append(l);values.push(input);}}
-  else{const input=make(field.type==='textarea'?'textarea':field.type==='select'?'select':'input');input.id=e.id+'-'+field.id;input.setAttribute('aria-label',field.label);if(field.type==='textarea')input.rows=4;if(field.type==='select'){input.append(new Option('Bitte auswählen',''));for(const opt of field.options||[]){const o=typeof opt==='string'?{id:opt,label:opt}:opt;input.append(new Option(o.label,o.id));}}else{input.autocomplete='off';input.spellcheck=field.type==='textarea';}box.append(input);values.push(input);}controls.push({field,values});fieldNodes.push(box);form.append(box);}
- const count=make('p',null,'field-help');if(e.wordLimit){const update=()=>{const n=controls.flatMap(c=>c.values).filter(v=>v.tagName==='TEXTAREA').map(v=>v.value.trim()).join(' ').trim().split(/\s+/).filter(Boolean).length;count.textContent=n+' / '+e.wordLimit+' Wörter';count.classList.toggle('over-limit',n>e.wordLimit);};form.addEventListener('input',update);form.append(count);update();}
- const check=make('button','Mit der Lösung vergleichen','button primary');check.type='submit';form.append(check);const feedback=make('section',null,'practice-feedback');feedback.hidden=true;feedback.setAttribute('aria-live','polite');form.append(feedback);layout.append(sources,form);detail.append(layout);
- const value=c=>c.field.type==='checkboxes'?c.values.filter(v=>v.checked).map(v=>v.value):c.field.type==='radio'?(c.values.find(v=>v.checked)?.value||''):c.values[0].value;
- form.onsubmit=event=>{event.preventDefault();if(controls.some(c=>{const v=value(c);return Array.isArray(v)?!v.length:!String(v).trim();})){APP.toast('Bearbeite zuerst alle Felder.');return;}if(e.wordLimit&&count.classList.contains('over-limit')){APP.toast('Kürze deine Antwort auf höchstens '+e.wordLimit+' Wörter.');return;}
-  check.hidden=true;feedback.hidden=false;feedback.replaceChildren(make('h3','Lösung und Begründung'));let allAutomatic=true,allCorrect=true;controls.forEach((c,n)=>{const val=value(c),expected=c.field.expected;let automatic=Array.isArray(expected)&&e.formatId!=='2.4',correct=null;if(automatic){if(c.field.type==='checkboxes')correct=[...val].sort().join('|')===[...expected].sort().join('|');else correct=expected.some(x=>norm(x)===norm(val));allCorrect=allCorrect&&correct;}else allAutomatic=false;const row=make('section',null,'it-field-solution');row.append(make('h4',c.field.label));if(automatic){row.append(make('p',correct?'Deine Antwort passt.':'Vergleiche deine Antwort mit der Lösung.',correct?'answer-correct':'answer-review'));fieldNodes[n].classList.toggle('answer-review',!correct);}row.append(make('p',c.field.model));feedback.append(row);for(const control of c.values)control.disabled=true;});
-  if(e.modelAnswer)feedback.append(make('h4','Musterlösung'),make('p',e.modelAnswer));feedback.append(make('h4','Warum diese Lösung passt'),make('p',e.explanation));if(e.scoringNote)feedback.append(make('p',e.scoringNote,'field-help'));if(t?.translation){const translation=make('details');translation.append(make('summary','Übersetzung des Übungstextes ansehen'),make('p',t.translation));feedback.append(translation);}
-  if(allAutomatic){record(e,allCorrect?'good':'again');feedback.append(make('p',allCorrect?'Richtig gelöst und gespeichert.':'Als „Noch üben“ gespeichert. Die Begründung hilft dir beim nächsten Versuch.','field-help'));}
-  else{feedback.append(make('h4','Prüfe deine offene Antwort'));const rubric=make('ul',null,'it-rubric');for(const criterion of e.rubric||[]){const li=make('li'),label=make('label'),tick=make('input');tick.type='checkbox';label.append(tick,document.createTextNode(criterion));li.append(label);rubric.append(li);}feedback.append(rubric,make('p','Die Häkchen helfen dir beim Prüfen. Bewerte danach selbst, wie sicher deine Antwort ist.','field-help'));const ratings=make('div',null,'rating-buttons'),status=make('p',null,'field-help');status.setAttribute('role','status');for(const[grade,text]of[['again','Noch üben'],['good','Verstanden']])ratings.append(button(text,()=>{if(graded)return;record(e,grade);for(const b of ratings.children)b.disabled=true;status.textContent='Gespeichert.';},'button '+(grade==='good'?'good':'again')));feedback.append(ratings,status);}
-  feedback.append(button('Noch einmal bearbeiten',()=>openExercise(e.id)));feedback.scrollIntoView({block:'start',behavior:'smooth'});
- };h.focus({preventScroll:true});window.scrollTo({top:0,behavior:'instant'});}
-for(const group of new Set(DATA.formats.map(f=>f.group)))$('it-group').append(new Option(group,group));$('it-group').onchange=render;$('it-search').oninput=render;window.DiscoIT={open(){const uid=window.DiscoCloud?.user?.id||'';if(uid!==owner){owner=uid;list();}else if(!selected)render();},openFormat,openExercise};window.addEventListener('disco:logout',()=>{owner='';selected=null;graded=false;detail.replaceChildren();detail.hidden=true;$('it-overview').hidden=false;catalog.replaceChildren();});
+/* IT-Training: eindeutige Antworten prüfen, offene Antworten mit Kriterien vergleichen. */
+(() => {
+  'use strict';
+  const APP=window.Disco, DATA=window.DISCO_PRACTICE.it, $=id=>document.getElementById(id);
+  const catalogue=$('it-catalogue'), detail=$('it-detail');
+  const normalize=s=>String(s??'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu,' ').trim().replace(/\s+/g,' ');
+  const make=(tag,text,cls)=>{const node=document.createElement(tag);if(text!=null)node.textContent=text;if(cls)node.className=cls;return node;};
+  const drafts=new Map(), filters=new Map();
+  let selected=null, owner='', graded=false, queue=[];
+  const textFor=e=>DATA.texts.find(t=>t.id===e.textId);
+  const points=e=>e.maxPoints+' '+(e.maxPoints===1?'Punkt':'Punkte');
+  const progress=e=>APP.getState().progress[e.progressId];
+  function button(text,action,cls='button secondary'){const node=make('button',text,cls);node.type='button';node.onclick=action;return node;}
+  function record(e,grade){if(graded)return;APP.reviewActivity(e,grade);graded=true;}
+  function list(){selected=null;detail.hidden=true;$('it-overview').hidden=false;render();}
+  function render(){
+    catalogue.replaceChildren();const group=$('it-group').value,query=normalize($('it-search').value);let count=0;
+    for(const format of DATA.formats){
+      const exercises=DATA.exercises.filter(e=>e.formatId===format.id);
+      if(group&&format.group!==group||query&&!normalize([format.id,format.title,format.group,format.guide,...exercises.map(e=>e.title+' '+e.prompt+' '+textFor(e)?.title)].join(' ')).includes(query))continue;
+      const done=exercises.filter(e=>progress(e)?.reps>0).length,card=button('',()=>openFormat(format.id),'practice-card');card.dataset.formatId=format.id;
+      card.append(make('small',format.group),make('h2',format.id+' · '+format.title),make('p',format.guide),make('span',done+' / '+exercises.length+' Übungen bearbeitet · '+new Set(exercises.map(e=>e.textId)).size+' Texte','field-help'));
+      catalogue.append(card);count++;
+    }
+    $('it-count').textContent=count+' von '+DATA.formats.length+' Aufgabenformaten · '+DATA.exercises.length+' Übungen';
+  }
+  function guide(format){
+    const box=make('details',null,'it-guide');box.append(make('summary','So gehst du bei diesem Format vor'),make('p',format.guide));
+    if(format.pitfalls){const ul=make('ul');for(const text of Array.isArray(format.pitfalls)?format.pitfalls:[format.pitfalls])ul.append(make('li',text));box.append(ul);}return box;
+  }
+  function openFormat(id){
+    const format=DATA.formats.find(f=>f.id===id);if(!format)return;
+    selected={format:id};detail.replaceChildren();detail.hidden=false;$('it-overview').hidden=true;
+    detail.append(button('Zu allen Aufgabenformaten',list,'text-button practice-back'));
+    const panel=make('section',null,'panel'),heading=make('h2',format.id+' · '+format.title);heading.tabIndex=-1;
+    const exercises=DATA.exercises.filter(e=>e.formatId===id),textIds=[...new Set(exercises.map(e=>e.textId))];
+    panel.append(make('p',format.group,'eyebrow'),heading,make('p',format.guide,'intro'),make('p',exercises.length+' Übungen auf '+textIds.length+' verschiedenen Textgrundlagen. Jede Übung enthält eine Lösung und eine Erklärung.','field-help'),guide(format));
+    const current=filters.get(id)||{text:'',status:''},filterBox=make('div',null,'practice-filters it-format-filters');
+    function select(labelText,filterKey,options){
+      const label=make('label',labelText),control=make('select');control.dataset.filter=filterKey;control.setAttribute('aria-label',labelText);
+      for(const[value,text]of options)control.append(new Option(text,value));control.value=current[filterKey];label.append(control);filterBox.append(label);return control;
+    }
+    const textFilter=select('Textgrundlage','text',[['','Alle Texte'],...textIds.map(id=>[id,DATA.texts.find(t=>t.id===id).title])]);
+    const statusFilter=select('Lernstand','status',[['','Alle Übungen'],['new','Noch nicht bearbeitet'],['again','Noch üben']]);
+    const count=make('p',null,'field-help'),choices=make('div',null,'it-exercise-list');count.setAttribute('role','status');
+    function update(){
+      current.text=textFilter.value;current.status=statusFilter.value;filters.set(id,{...current});
+      const matching=exercises.filter(e=>(!current.text||e.textId===current.text)&&(!current.status||(current.status==='new'?!progress(e)?.reps:progress(e)?.lastGrade==='again')));
+      queue=matching.map(e=>e.id);choices.replaceChildren();count.textContent=matching.length+' von '+exercises.length+' Übungen';
+      for(const e of matching){
+        const choice=button('',()=>openExercise(e.id),'it-exercise-choice');choice.dataset.exerciseId=e.id;
+        const state=progress(e),status=!state?.reps?'Noch nicht bearbeitet':state.lastGrade==='again'?'Noch üben':'Bearbeitet';
+        choice.append(make('strong',e.title),make('span',textFor(e).title+' · '+points(e)+' · '+status));choices.append(choice);
+      }
+      if(!matching.length)choices.append(make('p','Für diese Auswahl gibt es derzeit keine Übungen. Ändere den Text oder den Lernstand.','it-empty'));
+    }
+    textFilter.onchange=update;statusFilter.onchange=update;update();panel.append(filterBox,count,choices);detail.append(panel);heading.focus({preventScroll:true});window.scrollTo({top:0,behavior:'instant'});
+  }
+  function textCard(text,kind){
+    const section=make('section',null,'panel it-source');section.append(make('p',kind,'eyebrow'),make('h3',text.title));
+    if(text.latin){
+      const lines=text.lines?.length?text.lines:text.latin.split(/\n+/).filter(Boolean),ol=make('ol',null,'it-latin-lines');for(const line of lines)ol.append(make('li',line));section.append(ol);
+      if(text.glossary?.length){const box=make('details'),dl=make('dl',null,'it-glossary');box.append(make('summary','Vokabelangaben'));for(const term of text.glossary)dl.append(make('dt',term.term),make('dd',term.meaning));box.append(dl);section.append(box);}
+      section.append(make('p',text.kind||'Disco-Übungstext','field-help'));
+    }else for(const paragraph of(text.text||'').split(/\n+/))section.append(make('p',paragraph));
+    return section;
+  }
+  function imageCard(id){
+    const illustration=window.DiscoITImages.render(id,DATA.images?.find(image=>image.id===id)),figure=make('figure',null,'it-image');
+    figure.innerHTML=illustration.svg;figure.append(make('figcaption',illustration.caption));return figure;
+  }
+  function openExercise(id){
+    const exercise=DATA.exercises.find(e=>e.id===id),format=DATA.formats.find(f=>f.id===exercise?.formatId);if(!exercise||!format)return;
+    if(!queue.includes(id))queue=DATA.exercises.filter(e=>e.formatId===format.id).map(e=>e.id);
+    selected={format:format.id,exercise:id};graded=false;detail.replaceChildren();detail.hidden=false;$('it-overview').hidden=true;
+    detail.append(button('Zurück zu '+format.title,()=>openFormat(format.id),'text-button practice-back'));
+    const heading=make('section',null,'panel it-task-heading'),title=make('h2',exercise.title);title.tabIndex=-1;
+    heading.append(make('p',format.id+' · '+format.title,'eyebrow'),title,make('p','Übung '+(queue.indexOf(id)+1)+' von '+queue.length+' in deiner Auswahl','field-help'),make('p',exercise.prompt,'intro'),make('p',points(exercise)+(exercise.wordLimit?' · höchstens '+exercise.wordLimit+' Wörter':''),'field-help'),guide(format));detail.append(heading);
+    const layout=make('div',null,'it-task-layout'),sources=make('div',null,'it-sources'),text=textFor(exercise),comparison=DATA.comparisonTexts?.find(t=>t.id===exercise.comparisonTextId);
+    if(text)sources.append(textCard(text,'Interpretationstext'));if(comparison)sources.append(textCard(comparison,'Vergleichstext'));if(exercise.imageId)sources.append(imageCard(exercise.imageId));
+    const form=make('form',null,'panel it-answer-form');form.noValidate=true;const controls=[],saved=drafts.get(id)||{};
+    for(const[fieldIndex,field]of exercise.fields.entries()){
+      const box=make('fieldset',null,'it-answer-field');box.dataset.fieldId=field.id;box.append(make('legend',field.label));const inputs=[];
+      if(['radio','checkboxes'].includes(field.type)){
+        for(const optionValue of field.options||[]){
+          const option=typeof optionValue==='string'?{id:optionValue,label:optionValue}:optionValue,label=make('label',null,'practice-option'),input=make('input');
+          input.type=field.type==='radio'?'radio':'checkbox';input.name=id+'-'+field.id;input.value=option.id;input.checked=field.type==='checkboxes'?(saved[field.id]||[]).includes(option.id):saved[field.id]===option.id;
+          label.append(input,document.createTextNode(option.label));box.append(label);inputs.push(input);
+        }
+      }else{
+        const input=make(field.type==='textarea'?'textarea':field.type==='select'?'select':'input');input.id=id+'-'+field.id;input.setAttribute('aria-label',field.label);
+        if(field.type==='textarea')input.rows=4;
+        if(field.type==='select'){input.append(new Option('Bitte auswählen',''));for(const optionValue of field.options||[]){const option=typeof optionValue==='string'?{id:optionValue,label:optionValue}:optionValue;input.append(new Option(option.label,option.id));}}
+        else{input.autocomplete='off';input.spellcheck=field.type==='textarea';}
+        input.value=saved[field.id]??'';box.append(input);inputs.push(input);
+      }
+      // Originale R/F-Aufgaben behalten ihre IDs und Inhalte; nur falsche Aussagen benötigen eine Korrektur.
+      const previous=exercise.fields[fieldIndex-1],condition=field.requiredWhen||(format.id==='4.3'&&field.type==='textarea'&&previous?.type==='radio'?{field:previous.id,value:'falsch'}:null);
+      controls.push({field,inputs,box,condition,active:true});form.append(box);
+    }
+    const value=control=>control.field.type==='checkboxes'?control.inputs.filter(input=>input.checked).map(input=>input.value):control.field.type==='radio'?(control.inputs.find(input=>input.checked)?.value||''):control.inputs[0].value;
+    const counter=make('p',null,'field-help');if(exercise.wordLimit)form.append(counter);
+    function update(){
+      const answers=Object.fromEntries(controls.map(control=>[control.field.id,value(control)]));drafts.set(id,answers);
+      for(const control of controls){control.active=!control.condition||normalize(answers[control.condition.field])===normalize(control.condition.value);control.box.hidden=!control.active;for(const input of control.inputs)input.disabled=!control.active;}
+      if(exercise.wordLimit){const count=controls.filter(c=>c.active&&['text','textarea'].includes(c.field.type)).map(c=>value(c).trim()).join(' ').split(/\s+/).filter(Boolean).length;counter.textContent=count+' / '+exercise.wordLimit+' Wörter';counter.classList.toggle('over-limit',count>exercise.wordLimit);}
+    }
+    form.addEventListener('input',update);form.addEventListener('change',update);update();
+    const check=make('button','Mit der Lösung vergleichen','button primary');check.type='submit';form.append(check);
+    const feedback=make('section',null,'practice-feedback');feedback.hidden=true;feedback.setAttribute('aria-live','polite');form.append(feedback);layout.append(sources,form);detail.append(layout);
+    form.onsubmit=event=>{
+      event.preventDefault();if(!feedback.hidden)return;
+      const active=controls.filter(c=>c.active),empty=active.find(c=>{const answer=value(c);return Array.isArray(answer)?!answer.length:!String(answer).trim();});
+      if(empty){APP.toast('Bearbeite zuerst alle sichtbaren Felder.');empty.inputs[0]?.focus();return;}
+      if(exercise.wordLimit&&counter.classList.contains('over-limit')){APP.toast('Kürze deine Antwort auf höchstens '+exercise.wordLimit+' Wörter.');return;}
+      form.removeEventListener('input',update);form.removeEventListener('change',update);check.hidden=true;feedback.hidden=false;feedback.replaceChildren(make('h3','Lösung und Begründung'));
+      let automatic=true,correct=true;
+      const repeatedStyles=exercise.formatId==='2.2'?active.map(value).filter((answer,index,all)=>all.indexOf(answer)!==index):[];
+      for(const control of controls){
+        const expected=control.field.expected,isAutomatic=Array.isArray(expected)&&!['2.3','2.4'].includes(exercise.formatId),row=make('section',null,'it-field-solution');row.append(make('h4',control.field.label));
+        if(control.active&&isAutomatic){const answer=value(control),matches=control.field.type==='checkboxes'?[...answer].sort().join('|')===[...expected].sort().join('|'):expected.some(item=>normalize(item)===normalize(answer));const accepted=matches&&!repeatedStyles.includes(answer);correct=correct&&accepted;row.append(make('p',accepted?'Deine Antwort passt.':repeatedStyles.includes(answer)?'Dieses Stilmittel wurde mehrfach zugeordnet. Jede Bezeichnung darf nur einmal vorkommen.':'Vergleiche deine Antwort mit der Lösung.',accepted?'answer-correct':'answer-review'));control.box.classList.toggle('answer-review',!accepted);}
+        else if(control.active)automatic=false;
+        row.append(make('p',control.field.model));feedback.append(row);for(const input of control.inputs)input.disabled=true;
+      }
+      if(exercise.modelAnswer)feedback.append(make('h4','Musterlösung'),make('p',exercise.modelAnswer));
+      feedback.append(make('h4','Warum diese Lösung passt'),make('p',exercise.explanation));if(exercise.scoringNote)feedback.append(make('p',exercise.scoringNote,'field-help'));
+      if(text?.translation){const translation=make('details');translation.append(make('summary','Übersetzung des Übungstextes ansehen'),make('p',text.translation));feedback.append(translation);}
+      const nextId=queue[queue.indexOf(id)+1],next=button(nextId?'Nächste Übung mit einem anderen Text':'Weitere Übungen wählen',()=>nextId?openExercise(nextId):openFormat(format.id),'button primary');
+      // Beim Satzgefüge können mehrere Übungen denselben Text verwenden.
+      if(nextId&&DATA.exercises.find(e=>e.id===nextId)?.textId===exercise.textId)next.textContent='Nächste Übung';
+      if(automatic){record(exercise,correct?'good':'again');feedback.append(make('p',correct?'Richtig gelöst und gespeichert.':'Als „Noch üben“ gespeichert. Die Begründung hilft dir beim nächsten Versuch.','field-help'));}
+      else{
+        next.disabled=true;feedback.append(make('h4','Prüfe deine offene Antwort'));const rubric=make('ul',null,'it-rubric');
+        for(const criterion of exercise.rubric||[]){const item=make('li'),label=make('label'),tick=make('input');tick.type='checkbox';label.append(tick,document.createTextNode(criterion));item.append(label);rubric.append(item);}
+        feedback.append(rubric,make('p','Prüfe Inhalt und Begründung anhand der Kriterien. Formulierungen dürfen von der Musterlösung abweichen. Bewerte danach selbst, wie sicher deine Antwort ist.','field-help'));
+        const ratings=make('div',null,'rating-buttons'),status=make('p',null,'field-help');status.setAttribute('role','status');
+        for(const[grade,label]of[['again','Noch üben'],['good','Verstanden']])ratings.append(button(label,()=>{if(graded)return;record(exercise,grade);for(const option of ratings.children)option.disabled=true;status.textContent='Gespeichert.';next.disabled=false;},'button '+(grade==='good'?'good':'again')));
+        feedback.append(ratings,status);
+      }
+      const navigation=make('div',null,'it-next-actions');navigation.append(next,button('Noch einmal bearbeiten',()=>{drafts.delete(id);openExercise(id);}));feedback.append(navigation);feedback.scrollIntoView({block:'start',behavior:'smooth'});
+    };
+    title.focus({preventScroll:true});window.scrollTo({top:0,behavior:'instant'});
+  }
+  for(const group of new Set(DATA.formats.map(f=>f.group)))$('it-group').append(new Option(group,group));
+  $('it-group').onchange=render;$('it-search').oninput=render;
+  window.DiscoIT={open(){const uid=window.DiscoCloud?.user?.id||'';if(uid!==owner){owner=uid;drafts.clear();filters.clear();queue=[];list();}else if(!selected)render();},openFormat,openExercise};
+  window.addEventListener('disco:logout',()=>{owner='';selected=null;graded=false;queue=[];drafts.clear();filters.clear();detail.replaceChildren();detail.hidden=true;$('it-overview').hidden=false;catalogue.replaceChildren();});
 })();
