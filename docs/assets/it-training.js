@@ -51,13 +51,19 @@
     loadTicket++;selected={text:id};queueContext={type:'text',id};detail.replaceChildren();detail.hidden=false;$('it-overview').hidden=true;
     detail.append(button('Zurück zur Textauswahl',list,'text-button practice-back'));
     const panel=make('section',null,'panel'),heading=make('h2',text.title);heading.tabIndex=-1;panel.append(make('p',sourceLabel(text),'eyebrow'),heading,make('p','Wähle eine Aufgabe. Nach jeder Übung findest du eine Lösung, Prüfkriterien und eine Erklärung.','intro'));
-    const exercises=scopeExercises().filter(exercise=>exercise.textId===id).filter(matchesFilters);queue=exercises.map(exercise=>exercise.id);
+    const exercises=scopeExercises().filter(exercise=>exercise.textId===id).filter(matchesFilters);queue=exercises.map(exercise=>exercise.id);panel.append(button('Jeden Satz dieses Textes gliedern',()=>openSentenceWorkshop(id),'button primary'));
     for(const exercise of exercises){
       const format=DATA.formats.find(format=>format.id===exercise.formatId),choice=button('',()=>openExercise(exercise.id),'it-exercise-choice');choice.dataset.exerciseId=exercise.id;
       const state=progress(exercise),status=!state?.reps?'Noch nicht bearbeitet':state.lastGrade==='again'?'Noch üben':'Bearbeitet';
       choice.append(make('strong',exercise.title),make('span',format.id+' · '+format.title+' · '+points(exercise)+' · '+status));panel.append(choice);
     }
     detail.append(panel);heading.focus({preventScroll:true});window.scrollTo({top:0,behavior:'instant'});
+  }
+  async function openSentenceWorkshop(textId){
+    const text=DATA.texts.find(t=>t.id===textId),exercise=DATA.exercises.find(e=>e.textId===textId);if(!text||!exercise)return;const ticket=++loadTicket,uid=window.DiscoCloud?.user?.id||'';detail.replaceChildren(make('p','Satzwerkstatt wird geladen …','panel'));
+    try{let payload;if(exercise.privateContent){payload=privateExercises.get(exercise.id)||await privateRequest(exercise.id,uid);if(payload.text?.id!==textId)throw Error('Der Text konnte nicht zugeordnet werden.');privateExercises.set(exercise.id,payload);}if(ticket!==loadTicket||uid!==(window.DiscoCloud?.user?.id||''))return;
+      const source=textCard(payload?.text||text,'Satzwerkstatt');source.querySelector('.it-text-help').open=true;detail.replaceChildren(button('Zurück zu den Aufgaben dieses Textes',()=>openText(textId),'text-button practice-back'),source);window.scrollTo({top:0,behavior:'instant'});
+    }catch(error){if(ticket===loadTicket)detail.replaceChildren(make('p',error.message,'panel'),button('Erneut versuchen',()=>openSentenceWorkshop(textId)),button('Zurück',()=>openText(textId)));}
   }
   function guide(format){
     const box=make('details',null,'it-guide');box.append(make('summary','So gehst du bei diesem Format vor'),make('p',format.guide));
@@ -101,7 +107,7 @@
       const lines=text.lines?.length?text.lines:text.latin.split(/\n+/).filter(Boolean),ol=make('ol',null,'it-latin-lines');for(const[index,line]of lines.entries()){const item=make('li');if(text.speakers?.[index])item.append(make('span',text.speakers[index]+': ','it-speaker'));item.append(document.createTextNode(line));ol.append(item);}section.append(ol);
       if(text.referenceNotes?.length){const notes=make('details');notes.append(make('summary','Hinweise zum Buchwortlaut'));for(const note of text.referenceNotes)notes.append(make('p','Zeile '+note.line+': '+note.note));section.append(notes);}
       if(text.glossary?.length){const box=make('details'),dl=make('dl',null,'it-glossary');box.append(make('summary','Vokabelangaben'));for(const term of text.glossary)dl.append(make('dt',term.term),make('dd',term.meaning));box.append(dl);section.append(box);}
-      section.append(make('p',text.kind||'Disco-Übungstext','field-help'));
+      section.append(make('p',text.kind||'Disco-Übungstext','field-help'));section.append(window.DiscoITTextHelp.create(text));
     }else for(const paragraph of(text.text||'').split(/\n+/))section.append(make('p',paragraph));
     return section;
   }
@@ -137,6 +143,7 @@
     heading.append(make('p',format.id+' · '+format.title,'eyebrow'),title,make('p','Übung '+(queue.indexOf(id)+1)+' von '+queue.length+' in deiner Auswahl','field-help'),make('p',exercise.prompt,'intro'),make('p',points(exercise)+(exercise.wordLimit?' · höchstens '+exercise.wordLimit+' Wörter':''),'field-help'),guide(format));detail.append(heading);
     const layout=make('div',null,'it-task-layout'),sources=make('div',null,'it-sources'),text=payload?.text||textFor(exercise),comparison=payload?.comparisonTexts?.find(text=>text.id===exercise.comparisonTextId)||DATA.comparisonTexts?.find(text=>text.id===exercise.comparisonTextId);
     if(text)sources.append(textCard(text,'Interpretationstext'));if(comparison)sources.append(textCard(comparison,'Vergleichstext'));if(exercise.imageId)sources.append(imageCard(exercise.imageId));
+    if(exercise.syntaxMarking){layout.append(sources);detail.append(layout);const nextId=queue[queue.indexOf(id)+1];window.DiscoITSyntax.render({exercise,container:layout,onGrade:grade=>record(exercise,grade),onRetry:()=>openExercise(id),onNext:()=>nextId?openExercise(nextId):returnToQueue(format.id),nextLabel:nextId?'Nächste Übung':'Weitere Übungen wählen'});title.focus({preventScroll:true});window.scrollTo({top:0,behavior:'instant'});return;}
     const form=make('form',null,'panel it-answer-form');form.noValidate=true;const controls=[],saved=drafts.get(id)||{};
     for(const[fieldIndex,field]of exercise.fields.entries()){
       const box=make('fieldset',null,'it-answer-field');box.dataset.fieldId=field.id;box.append(make('legend',field.label));const inputs=[];

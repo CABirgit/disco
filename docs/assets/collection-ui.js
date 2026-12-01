@@ -29,7 +29,7 @@
   }
   function clean(raw) {
     return {cards:(Array.isArray(raw?.cards) ? raw.cards : []).map(card).filter(Boolean),pendingDraws:number(raw?.pendingDraws),
-      progress:{todayReviewed:number(raw?.progress?.todayReviewed),perDraw:Math.max(1,number(raw?.progress?.perDraw) || 50),untilNext:number(raw?.progress?.untilNext),winsPerDraw:Math.max(1,number(raw?.progress?.winsPerDraw)||3),quizWinsTowardNext:number(raw?.progress?.quizWinsTowardNext)},
+      progress:{todayReviewed:number(raw?.progress?.todayReviewed),perDraw:Math.max(1,number(raw?.progress?.perDraw) || 25),untilNext:number(raw?.progress?.untilNext),winsPerDraw:Math.max(1,number(raw?.progress?.winsPerDraw)||3),quizWinsTowardNext:number(raw?.progress?.quizWinsTowardNext)},
       activeCardId:typeof raw?.activeCardId === 'string' ? raw.activeCardId : null,rarities:RARITIES.map(r => ({...r}))};
   }
   function entitlement(s) { return s.pendingDraws + s.cards.filter(c => c.source !== 'legacy').length; }

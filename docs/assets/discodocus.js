@@ -31,6 +31,7 @@
     'genetiv-funktionen':['genitiv','genetiv'],'dativ-funktionen':['dativ'],'ablativ-funktionen':['ablativ'],
     'zeit-ort':['zeitangabe','ortsangabe','richtung','zeitpunkt','dauer'],wortbildung:['wortbildung','vorsilbe','nachsilbe']
   };
+  for(const topic of topics)if(topic.aliases?.length)aliases[topic.id]=[...(aliases[topic.id]||[]),...topic.aliases];
   for(const role of [...window.DiscoSyntax.order,'Apposition','Prädikativum','Subjektsakkusativ','Infinitiv im AcI','Dativ des Zwecks','Ausruf']){
     const d=window.DiscoSyntax.definition(role);if(!d)continue;
     const id='role-'+normalize(role).replace(/ /g,'-');
@@ -80,7 +81,7 @@
     const tabs=el('div',null,'club-tab-tools dino-answer-tabs');
     for(const [value,name] of [['simple','Ganz einfach'],['steps','Schritt für Schritt'],['example','Mit Beispiel']]){const b=button(name,()=>{mode=value;show(id)},'');b.setAttribute('aria-pressed',String(mode===value));tabs.append(b);}content.append(tabs);
     const output=el('div',null,'dino-explanation');output.id='dino-explanation';
-    if(mode==='simple')output.append(el('p',t.simple));
+    if(mode==='simple'){output.append(el('p',t.simple));const example=t.translationGuide?.[0];if(example){output.append(el('p',example.latin,'latin'),el('p',example.translations.join(' / ')));if(example.note)output.append(el('p',example.note,'field-help'));}}
     if(mode==='steps'){const list=el('ol');for(const step of t.steps)list.append(el('li',step));output.append(list);}
     if(mode==='example'){
       const examples=t.translationGuide?.length?t.translationGuide.slice(0,2):t.examples.slice(0,2).map(x=>({latin:x.latin,translations:[x.german]}));
@@ -88,7 +89,7 @@
     }
     content.append(output);
     if(context.hint&&context.topicId===id){const d=el('details',null,'dino-task-hint');d.append(el('summary','Zu deiner zuletzt geprüften Aufgabe'),el('p',context.hint));content.append(d);}
-    if(!id.startsWith('role-'))content.append(button('Zur Übersicht und zu den Übungen',()=>{dialog.close();APP.showView('grammar');window.DiscoGrammar.openTopic(id)},'button secondary dino-open-topic'));
+    const grammarId=t.grammarTopicId||id;if(window.DISCO_GRAMMAR.topics.some(topic=>topic.id===grammarId))content.append(button('Zur Übersicht und zu den Übungen',()=>{dialog.close();APP.showView('grammar');window.DiscoGrammar.openTopic(grammarId)},'button secondary dino-open-topic'));
   }
   function open(){
     if(document.querySelector('dialog[open]'))return;

@@ -29,7 +29,7 @@
     const mine=++ticket,uid=window.DiscoCloud.user?.id,terms=normal(query).split(' ').filter(w=>w.length>1&&!stop.has(w)),ids=D.matches(query);
     $('dino-status').textContent='Discodocus sucht …';document.querySelector('.dino-topic-choices').replaceChildren();const host=$('dino-answer');host.dataset.helpKind='search';host.replaceChildren();
     let found=0;
-    if(ids.length){const box=section('Einfacher erklärt');for(const id of ids){const topic=window.DISCO_HELP.topics.find(t=>t.id===id);const label=topic?.title||D.titleFor(id)||id.replace(/^role-/,'').replace(/-/g,' ');box.append(action(label,()=>D.showTopic(id)));found++;}host.append(box);}
+    if(ids.length){const box=section('Einfacher erklärt');for(const id of ids){const topic=window.DISCO_HELP.topics.find(t=>t.id===id);const label=topic?.title||D.titleFor(id)||id.replace(/^role-/,'').replace(/-/g,' ');box.append(action(label,()=>D.showTopic(id)));if(topic?.simple)box.append(create('p',topic.simple,'field-help'));found++;}host.append(box);}
     const cultureHits=terms.length?(window.DISCO_CULTURE?.topics||[]).filter(t=>terms.every(w=>normal(t.title+' '+t.summary+' '+t.terms.map(x=>x.term).join(' ')).includes(w))).slice(0,4):[];
     if(cultureHits.length){const box=section('Kulturkunde');for(const t of cultureHits){box.append(action(t.title,()=>{D.close();APP.showView('culture');window.DiscoCulture.openTopic(t.id)}));found++;}host.append(box);}
     const links=terms.length?pages.filter(p=>(!p.teacher||window.DiscoCloud.user?.role==='teacher')&&terms.some(t=>normal(p.title+' '+p.words).split(' ').some(w=>w===t||t.length>3&&w.startsWith(t)))):[];
