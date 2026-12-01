@@ -1,4 +1,4 @@
-(function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory(require('./figures.js'));else root.DiscoClub=factory(root.DiscoFigures);})(typeof globalThis!=='undefined'?globalThis:this,function(FIGURES){
+(function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory(require('./figures.js'),require('./wardrobe-rules.js'));else root.DiscoClub=factory(root.DiscoFigures,root.DiscoWardrobeRules);})(typeof globalThis!=='undefined'?globalThis:this,function(FIGURES,Rules){
 'use strict';
 const COSMETICS_RELEASED=false;
 const RELEASED_FIGURES=new Set('juno venus diana ceres vesta proserpina mars apollo neptune vulcan pluto bacchus cerberus hydra griffin nemean-lion dog elephant penguin whale minerva mercury phoenix jupiter wolf lion lupa pegasus minotaur medusa caesar'.split(' '));
@@ -27,10 +27,15 @@ const CATALOG=[
 {id:'bg-sunset',type:'background',name:'Sonnenuntergang',cost:260,color:'#eec7bd'},
 {id:'bg-prism',type:'background',name:'Prisma',cost:460,color:'#d8d0ee'}];
 const LEGACY_COSTS={"outfit-basic":0,"outfit-teal":35,"outfit-vinyl":60,"outfit-silver":100,"outfit-neon":150,"accessory-none":0,"glasses-round":25,"headphones":60,"glasses-star":80,"eyes-original":0,"eyes-blue":15,"eyes-green":15,"eyes-brown":15,"eyes-violet":30,"eyes-ice":40,"bg-studio":0,"bg-midnight":65,"bg-sunset":90,"bg-prism":160};
+const scopeFor=Rules?.scopeFor||(slot=>['balloon','companion','background'].includes(slot)?'account':'avatar');for(const item of CATALOG)item.unlockScope=scopeFor(item.type);
 const CREW=[{id:'lupa',name:'Lupa',threshold:10,label:'Goldfigur der Wölfin'},{id:'pegasus',name:'Pegasus',threshold:30,label:'Goldfigur des Pegasus'},{id:'minerva',name:'Minerva',threshold:75,label:'Goldfigur der Minerva'},{id:'mercury',name:'Mercurius',threshold:150,label:'Goldfigur des Götterboten'},{id:'medusa',name:'Medusa',threshold:300,label:'Goldfigur der Medusa'},{id:'phoenix',name:'Phönix',threshold:600,label:'Goldfigur des Phönix'}];
 const defaultAvatar=()=>({figure:'wolf',tone:2,hair:'waves',hairColor:0,outfit:'outfit-basic',accessory:'accessory-none',background:'bg-studio',eyes:'eyes-original'});
-const empty=()=>({ledger:{},purchases:[],purchaseCosts:{},avatar:defaultAvatar(),quizAwards:{},updated:0});
-function balances(w){let earned=0;for(const bits of Object.values(w.ledger||{}))earned+=(bits&1?1:0)+(bits&2?1:0);for(const a of Object.values(w.quizAwards||{}))earned+=a.points;const spent=CATALOG.filter(i=>w.purchases?.includes(i.id)).reduce((s,i)=>s+(Number.isInteger(w.purchaseCosts?.[i.id])?w.purchaseCosts[i.id]:(LEGACY_COSTS[i.id]??i.cost)),0);return {earned,spent,balance:Math.max(0,earned-spent),level:Math.floor(earned/50)+1,next:50-earned%50};}
+const empty=()=>({ledger:{},purchases:[],purchaseCosts:{},purchaseRecords:{},figureLooks:{},avatar:defaultAvatar(),quizAwards:{},updated:0});
+function purchaseKey(item,figure){return scopeFor(item.type)==='account'?'account:'+item.id:'avatar:'+figure+':'+item.id;}
+function purchaseIdentity(key){if(typeof key!=='string')return null;const p=key.split(':'),id=p[p.length-1],item=CATALOG.find(i=>i.id===id);if(!item||item.cost===0)return null;if(p.length===2&&p[0]==='account'&&scopeFor(item.type)==='account')return {id,figure:null};if(p.length===3&&p[0]==='avatar'&&scopeFor(item.type)==='avatar'&&FIGURES.some(f=>f.id===p[1]))return {id,figure:p[1]};return null;}
+function purchaseRecords(w){const records={};if(w.purchaseRecords&&typeof w.purchaseRecords==='object'&&!Array.isArray(w.purchaseRecords))for(const[key,cost]of Object.entries(w.purchaseRecords)){if(purchaseIdentity(key)&&Number.isInteger(cost)&&cost>=0&&cost<=1000000)records[key]=cost;}if(!Object.keys(records).length)for(const id of w.purchases||[]){const item=CATALOG.find(i=>i.id===id&&i.cost>0);if(!item)continue;const key=purchaseKey(item,w.avatar?.figure||'wolf');records[key]=Number.isInteger(w.purchaseCosts?.[id])?w.purchaseCosts[id]:(LEGACY_COSTS[id]??item.cost);}return records;}
+function balances(w){let earned=0;for(const bits of Object.values(w.ledger||{}))earned+=(bits&1?1:0)+(bits&2?1:0);for(const a of Object.values(w.quizAwards||{}))earned+=a.points;const spent=Object.values(purchaseRecords(w)).reduce((s,cost)=>s+cost,0);return {earned,spent,balance:Math.max(0,earned-spent),level:Math.floor(earned/50)+1,next:50-earned%50};}
+
 function award(w,card,grade,previous,now=Date.now()){
  const d=new Date(now),day=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`,key=card.rewardKey+':'+day;
  const old=w.ledger[key]||0;let bits=old|1;
@@ -38,13 +43,17 @@ function award(w,card,grade,previous,now=Date.now()){
  const delta=(bits&1?1:0)+(bits&2?1:0)-(old&1?1:0)-(old&2?1:0);
  return {wallet:{...w,ledger:{...w.ledger,[key]:bits},updated:now},delta};
 }
-function owned(w,id){return CATALOG.some(i=>i.id===id&&(i.cost===0||w.purchases.includes(id)));}
-function purchase(w,id,now=Date.now()){
- const item=CATALOG.find(i=>i.id===id);if(!item)throw new Error('Dieses Extra gibt es nicht.');
- if(item.cost>0&&!COSMETICS_RELEASED&&!owned(w,id))throw new Error('Dieses Extra ist noch nicht freigegeben.');
- if(!owned(w,id)&&balances(w).balance<item.cost)throw new Error('Dafür fehlen noch Beats.');
- const purchaseCosts={...(w.purchaseCosts||{})};if(!owned(w,id))purchaseCosts[id]=item.cost;const next={...w,purchaseCosts,purchases:owned(w,id)?w.purchases.slice():[...w.purchases,id],avatar:{...w.avatar,[item.type]:id},updated:now};return next;
+function owned(w,id,figure=w.avatar?.figure||'wolf'){const item=CATALOG.find(i=>i.id===id);return !!item&&(item.cost===0||Object.hasOwn(purchaseRecords(w),purchaseKey(item,figure)));}
+const BODY_KEYS=['tone','hair','hairColor','outfit','accessory','eyes'];
+function bodyLook(w,a,figure){const d=defaultAvatar(),result={};for(const k of BODY_KEYS)result[k]=d[k];if(Number.isInteger(a?.tone)&&a.tone>=0&&a.tone<TONES.length)result.tone=a.tone;if(HAIRS.includes(a?.hair))result.hair=a.hair;if(Number.isInteger(a?.hairColor)&&a.hairColor>=0&&a.hairColor<HAIR_COLORS.length)result.hairColor=a.hairColor;for(const type of ['outfit','accessory','eyes'])if(CATALOG.some(i=>i.id===a?.[type]&&i.type===type)&&owned(w,a[type],figure))result[type]=a[type];return result;}
+function withAvatar(w,a={},looks={},now=Date.now()){const records=purchaseRecords(w),next={...w,purchaseRecords:records,figureLooks:{...(w.figureLooks||{})}};const oldFigure=w.avatar?.figure||'wolf';next.figureLooks[oldFigure]=bodyLook(next,w.avatar,oldFigure);for(const [figure,look]of Object.entries(looks||{}))if(FIGURES.some(f=>f.id===figure))next.figureLooks[figure]=bodyLook(next,look,figure);const figure=FIGURES.some(f=>f.id===a.figure)?a.figure:oldFigure,body=bodyLook(next,next.figureLooks[figure]||{},figure);for(const key of BODY_KEYS)if(a[key]!==undefined){const cleaned=bodyLook(next,{...body,[key]:a[key]},figure);if(!['outfit','accessory','eyes'].includes(key)||owned(next,a[key],figure))body[key]=cleaned[key];}const background=CATALOG.some(i=>i.id===a.background&&i.type==='background')&&owned(next,a.background)?a.background:w.avatar?.background||'bg-studio';next.avatar={...defaultAvatar(),...body,figure,background};next.figureLooks[figure]={...body};next.updated=now;return next;}
+function selectFigure(w,figure,now=Date.now()){return withAvatar(w,{figure},{},now);}
+function purchase(w,id,now=Date.now(),figure=w.avatar?.figure||'wolf'){
+ const item=CATALOG.find(i=>i.id===id);if(!item)throw new Error('Dieses Extra gibt es nicht.');if(!FIGURES.some(f=>f.id===figure))throw new Error('Diese Figur gibt es nicht.');const already=owned(w,id,figure);
+ if(item.cost>0&&!COSMETICS_RELEASED&&!already)throw new Error('Dieses Extra ist noch nicht freigegeben.');if(!already&&balances(w).balance<item.cost)throw new Error('Dafür fehlen noch Beats.');
+ const records=purchaseRecords(w),purchaseCosts={...(w.purchaseCosts||{})};if(!already){records[purchaseKey(item,figure)]=item.cost;purchaseCosts[id]=item.cost;}let next={...w,purchaseRecords:records,purchaseCosts,purchases:[...new Set([...(w.purchases||[]),...(item.cost>0?[id]:[])])],updated:now};if(scopeFor(item.type)==='account'||figure===w.avatar.figure)next=withAvatar(next,{...next.avatar,[item.type]:id},{},now);return next;
 }
+
 function clean(raw,rewardKeys){
  if(raw==null)return empty();if(typeof raw!=='object'||Array.isArray(raw))throw new Error('Ungültige Club-Daten.');
  const w=empty();
@@ -54,12 +63,12 @@ function clean(raw,rewardKeys){
  }
  w.purchases=[...new Set((Array.isArray(raw.purchases)?raw.purchases:[]).filter(id=>CATALOG.some(i=>i.id===id&&i.cost>0)))];
  for(const id of w.purchases)if(Number.isInteger(raw.purchaseCosts?.[id])&&raw.purchaseCosts[id]>=0)w.purchaseCosts[id]=raw.purchaseCosts[id];
- const a=raw.avatar||{};w.avatar.figure=FIGURES.some(f=>f.id===a.figure)?a.figure:'wolf';w.avatar.tone=Number.isInteger(a.tone)&&a.tone>=0&&a.tone<TONES.length?a.tone:2;w.avatar.hair=HAIRS.includes(a.hair)?a.hair:'waves';w.avatar.hairColor=Number.isInteger(a.hairColor)&&a.hairColor>=0&&a.hairColor<HAIR_COLORS.length?a.hairColor:0;
- for(const type of ['outfit','accessory','background','eyes'])if(CATALOG.some(i=>i.id===a[type]&&i.type===type)&&owned(w,a[type]))w.avatar[type]=a[type];
+ w.avatar.figure=FIGURES.some(f=>f.id===raw.avatar?.figure)?raw.avatar.figure:'wolf';w.purchaseRecords=purchaseRecords({...raw,purchases:w.purchases,purchaseCosts:w.purchaseCosts,avatar:w.avatar});Object.assign(w,withAvatar(w,raw.avatar||{},raw.figureLooks||{},Number.isFinite(raw.updated)?raw.updated:0));
  if(raw.quizAwards&&typeof raw.quizAwards==='object')for(const [id,a] of Object.entries(raw.quizAwards))if(/^[A-Z2-9]{6}:[a-f0-9-]{36}$/.test(id)&&a&&[5,25].includes(a.points)&&Number.isFinite(a.at))w.quizAwards[id]={points:a.points,at:a.at};
  w.updated=Number.isFinite(raw.updated)&&raw.updated>=0?raw.updated:0;return w;
 }
-function merge(a,b){const ledger={...a.ledger};for(const [key,bits] of Object.entries(b.ledger))ledger[key]=(ledger[key]||0)|bits;const purchaseCosts={...(b.purchaseCosts||{}),...(a.purchaseCosts||{})};for(const id of a.purchases||[])if(!Number.isInteger(a.purchaseCosts?.[id]))purchaseCosts[id]=LEGACY_COSTS[id]??CATALOG.find(i=>i.id===id)?.cost??0;return {...a,ledger,purchaseCosts,quizAwards:{...(a.quizAwards||{}),...(b.quizAwards||{})},purchases:[...new Set([...a.purchases,...b.purchases])],avatar:{...(b.updated>a.updated?b.avatar:a.avatar)},updated:Math.max(a.updated,b.updated)};}
+function merge(a,b){const ledger={...a.ledger};for(const [key,bits]of Object.entries(b.ledger))ledger[key]=(ledger[key]||0)|bits;const records={...purchaseRecords(b),...purchaseRecords(a)},purchaseCosts={...(b.purchaseCosts||{}),...(a.purchaseCosts||{})};for(const id of a.purchases||[])if(!Number.isInteger(a.purchaseCosts?.[id]))purchaseCosts[id]=LEGACY_COSTS[id]??CATALOG.find(i=>i.id===id)?.cost??0;const latest=b.updated>a.updated?b:a,earlier=latest===b?a:b,result={...a,ledger,purchaseRecords:records,purchaseCosts,quizAwards:{...(a.quizAwards||{}),...(b.quizAwards||{})},purchases:[...new Set([...(a.purchases||[]),...(b.purchases||[])])],figureLooks:{...(earlier.figureLooks||{}),...(latest.figureLooks||{})}};return withAvatar(result,latest.avatar,result.figureLooks,Math.max(a.updated,b.updated));}
+
 function everSeen(w,progress,cards){const keys=new Set(Object.keys(w.ledger).map(k=>k.slice(0,16)));for(const c of cards)if(progress[c.id])keys.add(c.rewardKey);return keys.size;}
 function unlocked(w,progress,cards){const n=everSeen(w,progress,cards);return CREW.filter(c=>n>=c.threshold);}
 function humanSvg(a,options={}){
@@ -127,5 +136,5 @@ function avatarSvg(a,options={}){a={...defaultAvatar(),...a};if(typeof window!==
 
 function crewSvg(id){return avatarSvg({...defaultAvatar(),figure:id}).replace(/<\/svg>$/,'<rect x="7" y="7" width="186" height="186" rx="35" fill="none" stroke="#c6a15d" stroke-width="5"/></svg>');}
 
-return {FIGURES,availableFigures,COSMETICS_RELEASED,RELEASED_FIGURES,COAT_COLORS,TONES,HAIR_COLORS,HAIRS,CATALOG,CREW,empty,defaultAvatar,balances,award,purchase,owned,clean,merge,everSeen,unlocked,avatarSvg,crewSvg};
+return {FIGURES,availableFigures,COSMETICS_RELEASED,RELEASED_FIGURES,COAT_COLORS,TONES,HAIR_COLORS,HAIRS,CATALOG,CREW,empty,defaultAvatar,balances,award,purchase,owned,purchaseRecords,purchaseIdentity,selectFigure,withAvatar,scopeFor,clean,merge,everSeen,unlocked,avatarSvg,crewSvg};
 });
