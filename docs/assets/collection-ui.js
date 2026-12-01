@@ -29,7 +29,7 @@
   }
   function clean(raw) {
     return {cards:(Array.isArray(raw?.cards) ? raw.cards : []).map(card).filter(Boolean),pendingDraws:number(raw?.pendingDraws),
-      progress:{todayReviewed:number(raw?.progress?.todayReviewed),perDraw:Math.max(1,number(raw?.progress?.perDraw) || 10),untilNext:number(raw?.progress?.untilNext)},
+      progress:{todayReviewed:number(raw?.progress?.todayReviewed),perDraw:Math.max(1,number(raw?.progress?.perDraw) || 50),untilNext:number(raw?.progress?.untilNext),winsPerDraw:Math.max(1,number(raw?.progress?.winsPerDraw)||3),quizWinsTowardNext:number(raw?.progress?.quizWinsTowardNext)},
       activeCardId:typeof raw?.activeCardId === 'string' ? raw.activeCardId : null,rarities:RARITIES.map(r => ({...r}))};
   }
   function entitlement(s) { return s.pendingDraws + s.cards.filter(c => c.source !== 'legacy').length; }
@@ -125,7 +125,7 @@
     const heading = el('div','dc-heading'); heading.append(el('div','',''));
     heading.firstChild.append(el('p','dc-kicker','DEINE SAMMLUNG'),el('h2','','Sammelkarten')); heading.lastChild.lastChild.id='dc-title';
     const refreshButton = button('Aktualisieren',() => refresh()); refreshButton.disabled = loading || mutation; heading.append(refreshButton); section.append(heading);
-    const intro = el('p','dc-intro','Für je 10 verschiedene Lernkarten oder Übungen am Tag erhältst du eine Sammelkarte. Ein Quizsieg bringt eine weitere Karte. Alle Seltenheiten sind von Beginn an möglich.'); section.append(intro);
+    const intro = el('p','dc-intro','Für je '+(data?.progress?.perDraw||50)+' bearbeitete Lernkarten oder Übungen erhältst du eine Sammelkarte. Dieselbe Aufgabe zählt pro Tag einmal; dein Fortschritt zählt über mehrere Tage weiter. Je '+(data?.progress?.winsPerDraw||3)+' Quizsiege bringen eine weitere Karte. Alle Seltenheiten sind von Beginn an möglich.'); section.append(intro);
     if (data) {
       const p = data.progress, progress = el('div','dc-progress');
       progress.append(el('span','',p.todayReviewed + ' heute bearbeitet'),el('strong','',p.untilNext ? 'Noch ' + p.untilNext + ' bis zur nächsten Karte' : 'Nächste Karte bereit'));

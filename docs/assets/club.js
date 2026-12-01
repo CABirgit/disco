@@ -8,28 +8,29 @@ const HAIR_COLORS=['#312a32','#684733','#a96a35','#d9bb73','#a9a6af'];
 const HAIRS=['crop','waves','bun','curls','short','none'];
 const CATALOG=[
 {id:'outfit-basic',type:'outfit',name:'Original-Look',cost:0,color:'#526c91'},
-{id:'outfit-teal',type:'outfit',name:'Smaragd-Look',cost:35,color:'#228c84'},
-{id:'outfit-vinyl',type:'outfit',name:'Violett-Look',cost:60,color:'#8a65af'},
-{id:'outfit-silver',type:'outfit',name:'Silber-Look',cost:100,color:'#bec8d7'},
-{id:'outfit-neon',type:'outfit',name:'Neon-Nacht',cost:150,color:'#c35f9a'},
+{id:'outfit-teal',type:'outfit',name:'Smaragd-Look',cost:120,color:'#228c84'},
+{id:'outfit-vinyl',type:'outfit',name:'Violett-Look',cost:220,color:'#8a65af'},
+{id:'outfit-silver',type:'outfit',name:'Silber-Look',cost:360,color:'#bec8d7'},
+{id:'outfit-neon',type:'outfit',name:'Neon-Nacht',cost:520,color:'#c35f9a'},
 {id:'accessory-none',type:'accessory',name:'Ohne Extra',cost:0},
-{id:'glasses-round',type:'accessory',name:'Runde Brille',cost:25},
-{id:'headphones',type:'accessory',name:'Kopfhörer',cost:60},
-{id:'glasses-star',type:'accessory',name:'Sternenbrille',cost:80},
+{id:'glasses-round',type:'accessory',name:'Runde Brille',cost:90},
+{id:'headphones',type:'accessory',name:'Kopfhörer',cost:240},
+{id:'glasses-star',type:'accessory',name:'Sternenbrille',cost:350},
 {id:'eyes-original',type:'eyes',name:'Originalaugen',cost:0,color:'#ba873d'},
 {id:'eyes-blue',type:'eyes',name:'Saphirblaue Augen',cost:15,color:'#6688aa'},
 {id:'eyes-green',type:'eyes',name:'Jadegrüne Augen',cost:15,color:'#58886a'},
 {id:'eyes-brown',type:'eyes',name:'Haselnussaugen',cost:15,color:'#7a563b'},
-{id:'eyes-violet',type:'eyes',name:'Violette Augen',cost:30,color:'#9376ae'},
-{id:'eyes-ice',type:'eyes',name:'Eishelle Augen',cost:40,color:'#a3c3c5'},
+{id:'eyes-violet',type:'eyes',name:'Violette Augen',cost:180,color:'#9376ae'},
+{id:'eyes-ice',type:'eyes',name:'Eishelle Augen',cost:240,color:'#a3c3c5'},
 {id:'bg-studio',type:'background',name:'Studio',cost:0,color:'#dcebe9'},
-{id:'bg-midnight',type:'background',name:'Mitternacht',cost:65,color:'#293851'},
-{id:'bg-sunset',type:'background',name:'Sonnenuntergang',cost:90,color:'#eec7bd'},
-{id:'bg-prism',type:'background',name:'Prisma',cost:160,color:'#d8d0ee'}];
+{id:'bg-midnight',type:'background',name:'Mitternacht',cost:180,color:'#293851'},
+{id:'bg-sunset',type:'background',name:'Sonnenuntergang',cost:260,color:'#eec7bd'},
+{id:'bg-prism',type:'background',name:'Prisma',cost:460,color:'#d8d0ee'}];
+const LEGACY_COSTS={"outfit-basic":0,"outfit-teal":35,"outfit-vinyl":60,"outfit-silver":100,"outfit-neon":150,"accessory-none":0,"glasses-round":25,"headphones":60,"glasses-star":80,"eyes-original":0,"eyes-blue":15,"eyes-green":15,"eyes-brown":15,"eyes-violet":30,"eyes-ice":40,"bg-studio":0,"bg-midnight":65,"bg-sunset":90,"bg-prism":160};
 const CREW=[{id:'lupa',name:'Lupa',threshold:10,label:'Goldfigur der Wölfin'},{id:'pegasus',name:'Pegasus',threshold:30,label:'Goldfigur des Pegasus'},{id:'minerva',name:'Minerva',threshold:75,label:'Goldfigur der Minerva'},{id:'mercury',name:'Mercurius',threshold:150,label:'Goldfigur des Götterboten'},{id:'medusa',name:'Medusa',threshold:300,label:'Goldfigur der Medusa'},{id:'phoenix',name:'Phönix',threshold:600,label:'Goldfigur des Phönix'}];
 const defaultAvatar=()=>({figure:'wolf',tone:2,hair:'waves',hairColor:0,outfit:'outfit-basic',accessory:'accessory-none',background:'bg-studio',eyes:'eyes-original'});
-const empty=()=>({ledger:{},purchases:[],avatar:defaultAvatar(),quizAwards:{},updated:0});
-function balances(w){let earned=0;for(const bits of Object.values(w.ledger||{}))earned+=(bits&1?1:0)+(bits&2?1:0);for(const a of Object.values(w.quizAwards||{}))earned+=a.points;const spent=CATALOG.filter(i=>w.purchases?.includes(i.id)).reduce((s,i)=>s+i.cost,0);return {earned,spent,balance:Math.max(0,earned-spent),level:Math.floor(earned/50)+1,next:50-earned%50};}
+const empty=()=>({ledger:{},purchases:[],purchaseCosts:{},avatar:defaultAvatar(),quizAwards:{},updated:0});
+function balances(w){let earned=0;for(const bits of Object.values(w.ledger||{}))earned+=(bits&1?1:0)+(bits&2?1:0);for(const a of Object.values(w.quizAwards||{}))earned+=a.points;const spent=CATALOG.filter(i=>w.purchases?.includes(i.id)).reduce((s,i)=>s+(Number.isInteger(w.purchaseCosts?.[i.id])?w.purchaseCosts[i.id]:(LEGACY_COSTS[i.id]??i.cost)),0);return {earned,spent,balance:Math.max(0,earned-spent),level:Math.floor(earned/50)+1,next:50-earned%50};}
 function award(w,card,grade,previous,now=Date.now()){
  const d=new Date(now),day=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`,key=card.rewardKey+':'+day;
  const old=w.ledger[key]||0;let bits=old|1;
@@ -42,7 +43,7 @@ function purchase(w,id,now=Date.now()){
  const item=CATALOG.find(i=>i.id===id);if(!item)throw new Error('Dieses Extra gibt es nicht.');
  if(item.cost>0&&!COSMETICS_RELEASED&&!owned(w,id))throw new Error('Dieses Extra ist noch nicht freigegeben.');
  if(!owned(w,id)&&balances(w).balance<item.cost)throw new Error('Dafür fehlen noch Beats.');
- const next={...w,purchases:owned(w,id)?w.purchases.slice():[...w.purchases,id],avatar:{...w.avatar,[item.type]:id},updated:now};return next;
+ const purchaseCosts={...(w.purchaseCosts||{})};if(!owned(w,id))purchaseCosts[id]=item.cost;const next={...w,purchaseCosts,purchases:owned(w,id)?w.purchases.slice():[...w.purchases,id],avatar:{...w.avatar,[item.type]:id},updated:now};return next;
 }
 function clean(raw,rewardKeys){
  if(raw==null)return empty();if(typeof raw!=='object'||Array.isArray(raw))throw new Error('Ungültige Club-Daten.');
@@ -52,12 +53,13 @@ function clean(raw,rewardKeys){
   const date=key.slice(17);if(Number.isNaN(Date.parse(date))||![1,2,3].includes(bits))throw new Error('Ungültige Beats-Sicherung.');w.ledger[key]=bits;
  }
  w.purchases=[...new Set((Array.isArray(raw.purchases)?raw.purchases:[]).filter(id=>CATALOG.some(i=>i.id===id&&i.cost>0)))];
+ for(const id of w.purchases)if(Number.isInteger(raw.purchaseCosts?.[id])&&raw.purchaseCosts[id]>=0)w.purchaseCosts[id]=raw.purchaseCosts[id];
  const a=raw.avatar||{};w.avatar.figure=FIGURES.some(f=>f.id===a.figure)?a.figure:'wolf';w.avatar.tone=Number.isInteger(a.tone)&&a.tone>=0&&a.tone<TONES.length?a.tone:2;w.avatar.hair=HAIRS.includes(a.hair)?a.hair:'waves';w.avatar.hairColor=Number.isInteger(a.hairColor)&&a.hairColor>=0&&a.hairColor<HAIR_COLORS.length?a.hairColor:0;
  for(const type of ['outfit','accessory','background','eyes'])if(CATALOG.some(i=>i.id===a[type]&&i.type===type)&&owned(w,a[type]))w.avatar[type]=a[type];
  if(raw.quizAwards&&typeof raw.quizAwards==='object')for(const [id,a] of Object.entries(raw.quizAwards))if(/^[A-Z2-9]{6}:[a-f0-9-]{36}$/.test(id)&&a&&[5,25].includes(a.points)&&Number.isFinite(a.at))w.quizAwards[id]={points:a.points,at:a.at};
  w.updated=Number.isFinite(raw.updated)&&raw.updated>=0?raw.updated:0;return w;
 }
-function merge(a,b){const ledger={...a.ledger};for(const [key,bits] of Object.entries(b.ledger))ledger[key]=(ledger[key]||0)|bits;return {...a,ledger,quizAwards:{...(a.quizAwards||{}),...(b.quizAwards||{})},purchases:[...new Set([...a.purchases,...b.purchases])],avatar:{...(b.updated>a.updated?b.avatar:a.avatar)},updated:Math.max(a.updated,b.updated)};}
+function merge(a,b){const ledger={...a.ledger};for(const [key,bits] of Object.entries(b.ledger))ledger[key]=(ledger[key]||0)|bits;const purchaseCosts={...(b.purchaseCosts||{}),...(a.purchaseCosts||{})};for(const id of a.purchases||[])if(!Number.isInteger(a.purchaseCosts?.[id]))purchaseCosts[id]=LEGACY_COSTS[id]??CATALOG.find(i=>i.id===id)?.cost??0;return {...a,ledger,purchaseCosts,quizAwards:{...(a.quizAwards||{}),...(b.quizAwards||{})},purchases:[...new Set([...a.purchases,...b.purchases])],avatar:{...(b.updated>a.updated?b.avatar:a.avatar)},updated:Math.max(a.updated,b.updated)};}
 function everSeen(w,progress,cards){const keys=new Set(Object.keys(w.ledger).map(k=>k.slice(0,16)));for(const c of cards)if(progress[c.id])keys.add(c.rewardKey);return keys.size;}
 function unlocked(w,progress,cards){const n=everSeen(w,progress,cards);return CREW.filter(c=>n>=c.threshold);}
 function humanSvg(a,options={}){
