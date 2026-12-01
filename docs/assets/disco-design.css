@@ -79,5 +79,5 @@ body[data-view=session],body[data-view=finish]{--area-accent:#167a73;--area-soft
 @keyframes logo-grow{0%{opacity:1;transform:scale(.12)}65%{opacity:1;transform:scale(1.02)}100%{opacity:0;transform:scale(.7)}}
 @keyframes logo-egg{0%,30%{opacity:0;transform:scale(.6)}40%{opacity:1;transform:scale(1) rotate(0)}49%{transform:rotate(-8deg)}58%{transform:rotate(8deg)}67%{transform:rotate(-6deg)}76%{transform:rotate(6deg);opacity:1}90%,100%{opacity:0;transform:scale(1.08)}}
 @keyframes logo-crack{0%,65%{opacity:0}76%{opacity:1}100%{opacity:0}}
-@keyframes logo-hatch{0%,52%{opacity:0;transform:translateY(25%) scale(.72);clip-path:inset(34% 0 0)}65%{opacity:1;transform:translateY(13%) scale(.82)}83%{transform:translateY(-3%) scale(1.01);clip-path:inset(0)}100%{opacity:1;transform:none;clip-path:inset(0)}}
+@keyframes logo-hatch{0%,52%{opacity:0;transform:translateY(25%) scale(.72);clip-path:inset(0 0 28%)}65%{opacity:1;transform:translateY(13%) scale(.82)}83%{transform:translateY(-3%) scale(1.01);clip-path:inset(0)}100%{opacity:1;transform:none;clip-path:inset(0)}}
 @media(prefers-reduced-motion:reduce){.playing>.logo-hatch-start,.playing>.logo-hatch-egg,.playing>.logo-hatch-crack{animation:none;opacity:0}.playing>.logo-hatch-baby{animation:none;opacity:1}}
