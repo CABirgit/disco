@@ -55,7 +55,7 @@
     for(const exercise of exercises){
       const format=DATA.formats.find(format=>format.id===exercise.formatId),choice=button('',()=>openExercise(exercise.id),'it-exercise-choice');choice.dataset.exerciseId=exercise.id;
       const state=progress(exercise),status=!state?.reps?'Noch nicht bearbeitet':state.lastGrade==='again'?'Noch üben':'Bearbeitet';
-      choice.append(make('strong',exercise.title),make('span',format.id+' · '+format.title+' · '+points(exercise)+' · '+status));panel.append(choice);
+      choice.append(make('strong',exercise.formatId==='2.4'?'Sätze mit Farben gliedern':exercise.title),make('span',format.id+' · '+format.title+' · '+points(exercise)+' · '+status));panel.append(choice);
     }
     detail.append(panel);heading.focus({preventScroll:true});window.scrollTo({top:0,behavior:'instant'});
   }
@@ -91,7 +91,7 @@
       for(const e of matching){
         const choice=button('',()=>openExercise(e.id),'it-exercise-choice');choice.dataset.exerciseId=e.id;
         const state=progress(e),status=!state?.reps?'Noch nicht bearbeitet':state.lastGrade==='again'?'Noch üben':'Bearbeitet';
-        choice.append(make('strong',e.title),make('span',sourceLabel(textFor(e))+' · '+textFor(e).title+' · '+points(e)+' · '+status));choices.append(choice);
+        choice.append(make('strong',e.formatId==='2.4'?'Sätze mit Farben gliedern':e.title),make('span',sourceLabel(textFor(e))+' · '+textFor(e).title+' · '+points(e)+' · '+status));choices.append(choice);
       }
       if(!matching.length)choices.append(make('p','Für diese Auswahl gibt es derzeit keine Übungen. Ändere den Text oder den Lernstand.','it-empty'));
     }
@@ -139,11 +139,11 @@
     const id=exercise.id;
     selected={format:format.id,exercise:id};graded=false;detail.replaceChildren();detail.hidden=false;$('it-overview').hidden=true;
     detail.append(button(queueContext?.type==='text'?'Zurück zu den Aufgaben dieses Textes':'Zurück zu '+format.title,()=>returnToQueue(format.id),'text-button practice-back'));
-    const heading=make('section',null,'panel it-task-heading'),title=make('h2',exercise.title);title.tabIndex=-1;
-    heading.append(make('p',format.id+' · '+format.title,'eyebrow'),title,make('p','Übung '+(queue.indexOf(id)+1)+' von '+queue.length+' in deiner Auswahl','field-help'),make('p',exercise.prompt,'intro'),make('p',points(exercise)+(exercise.wordLimit?' · höchstens '+exercise.wordLimit+' Wörter':''),'field-help'),guide(format));detail.append(heading);
+    const heading=make('section',null,'panel it-task-heading'),title=make('h2',format.id==='2.4'?'Hauptsätze, Gliedsätze und satzwertige Konstruktionen':exercise.title);title.tabIndex=-1;
+    heading.append(make('p',format.id+' · '+format.title,'eyebrow'),title,make('p','Übung '+(queue.indexOf(id)+1)+' von '+queue.length+' in deiner Auswahl','field-help'),make('p',format.id==='2.4'?'Gliedere die Sätze des Interpretationstextes mit den drei Farben HS, GS und sK.':exercise.prompt,'intro'),make('p',points(exercise)+(exercise.wordLimit?' · höchstens '+exercise.wordLimit+' Wörter':''),'field-help'),guide(format));detail.append(heading);
     const layout=make('div',null,'it-task-layout'),sources=make('div',null,'it-sources'),text=payload?.text||textFor(exercise),comparison=payload?.comparisonTexts?.find(text=>text.id===exercise.comparisonTextId)||DATA.comparisonTexts?.find(text=>text.id===exercise.comparisonTextId);
     if(text)sources.append(textCard(text,'Interpretationstext'));if(comparison)sources.append(textCard(comparison,'Vergleichstext'));if(exercise.imageId)sources.append(imageCard(exercise.imageId));
-    if(exercise.syntaxMarking){layout.append(sources);detail.append(layout);const nextId=queue[queue.indexOf(id)+1];window.DiscoITSyntax.render({exercise,container:layout,onGrade:grade=>record(exercise,grade),onRetry:()=>openExercise(id),onNext:()=>nextId?openExercise(nextId):returnToQueue(format.id),nextLabel:nextId?'Nächste Übung':'Weitere Übungen wählen'});title.focus({preventScroll:true});window.scrollTo({top:0,behavior:'instant'});return;}
+    if(format.id==='2.4'){layout.append(sources);detail.append(layout);const nextId=queue[queue.indexOf(id)+1];window.DiscoITSyntax.render({exercise,text,container:layout,onGrade:grade=>record(exercise,grade),onRetry:()=>openExercise(id),onNext:()=>nextId?openExercise(nextId):returnToQueue(format.id),nextLabel:nextId?'Nächste Übung':'Weitere Übungen wählen'});title.focus({preventScroll:true});window.scrollTo({top:0,behavior:'instant'});return;}
     const form=make('form',null,'panel it-answer-form');form.noValidate=true;const controls=[],saved=drafts.get(id)||{};
     for(const[fieldIndex,field]of exercise.fields.entries()){
       const box=make('fieldset',null,'it-answer-field');box.dataset.fieldId=field.id;box.append(make('legend',field.label));const inputs=[];
