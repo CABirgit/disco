@@ -92,7 +92,7 @@
   }
   function openFigure(c) {
     if (c.revealedAt && window.DiscoClub?.RELEASED_FIGURES?.has(c.figureId))
-      window.DiscoAvatarArt?.open({...window.DiscoClub.defaultAvatar(),figure:c.figureId},name(c));
+      window.DiscoAvatarArt?.open({...window.DiscoClub.defaultAvatar(),figure:c.figureId},name(c),{cardRarity:c.rarity||'bronze'});
   }
   function makeCard(c, copies = 1) {
     const tile = el('article','dc-tile ' + (c.revealedAt ? 'dc-rarity-' + (c.rarity || 'bronze') : 'dc-sealed'));
