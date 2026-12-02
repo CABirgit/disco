@@ -10,7 +10,11 @@
   const drafts=new Map(), filters=new Map(), privateExercises=new Map(), privateTexts=new Map();
   let selected=null, owner='', graded=false, queue=[], queueContext=null, loadTicket=0;
   const textFor=e=>DATA.texts.find(t=>t.id===e.textId);
-  const points=e=>e.maxPoints+' '+(e.maxPoints===1?'Punkt':'Punkte');
+  const learningText=text=>! /\bPunkte?\b/i.test(String(text||''))?String(text||''):String(text||'').split(/(?<=[.!?])\s+|;\s*/).map(part=>{
+    if(!/\bPunkte?\b/i.test(part))return part;
+    const clean=part.replace(/^(?:Je\s+)?(?:\d+|ein|einen|zwei|drei|vier|fünf)\s+Punkte?(?:\s*:\s*|\s+(?:für|je|pro|nur bei|nur für)\s+)/i,'');
+    return clean!==part&&!/\bPunkte?\b/i.test(clean)?clean:'';
+  }).filter(Boolean).join(' ').trim();
   const progress=e=>APP.getState().progress[e.progressId];
   function button(text,action,cls='button secondary'){const node=make('button',text,cls);node.type='button';node.onclick=action;return node;}
   function record(e,grade){if(graded)return;APP.reviewActivity(e,grade);graded=true;}
@@ -59,7 +63,7 @@
     for(const exercise of exercises){
       const format=DATA.formats.find(format=>format.id===exercise.formatId),choice=button('',()=>openExercise(exercise.id),'it-exercise-choice');choice.dataset.exerciseId=exercise.id;
       const state=progress(exercise),status=!state?.reps?'Noch nicht bearbeitet':state.lastGrade==='again'?'Noch üben':'Bearbeitet';
-      choice.append(make('strong',exercise.formatId==='2.4'?'Sätze mit Farben gliedern':exercise.title),make('span',format.id+' · '+format.title+' · '+points(exercise)+' · '+status));panel.append(choice);
+      choice.append(make('strong',exercise.formatId==='2.4'?'Sätze mit Farben gliedern':exercise.title),make('span',format.id+' · '+format.title+' · '+status));panel.append(choice);
     }
     panel.append(formatChoices(id));detail.append(panel);heading.focus({preventScroll:true});window.scrollTo({top:0,behavior:'instant'});
   }
@@ -94,7 +98,7 @@
   }
   function guide(format){
     const box=make('details',null,'it-guide');box.append(make('summary','So gehst du bei diesem Format vor'),make('p',format.guide));
-    if(format.pitfalls){const ul=make('ul');for(const text of Array.isArray(format.pitfalls)?format.pitfalls:[format.pitfalls])ul.append(make('li',text));box.append(ul);}return box;
+    if(format.pitfalls){const ul=make('ul');for(const text of Array.isArray(format.pitfalls)?format.pitfalls:[format.pitfalls]){const hint=learningText(text);if(hint)ul.append(make('li',hint));}if(ul.children.length)box.append(ul);}return box;
   }
   function openFormat(id){
     const format=DATA.formats.find(f=>f.id===id);if(!format)return;
@@ -118,7 +122,7 @@
       for(const e of matching){
         const choice=button('',()=>openExercise(e.id),'it-exercise-choice');choice.dataset.exerciseId=e.id;
         const state=progress(e),status=!state?.reps?'Noch nicht bearbeitet':state.lastGrade==='again'?'Noch üben':'Bearbeitet';
-        choice.append(make('strong',e.formatId==='2.4'?'Sätze mit Farben gliedern':e.title),make('span',sourceLabel(textFor(e))+' · '+textFor(e).title+' · '+points(e)+' · '+status));choices.append(choice);
+        choice.append(make('strong',e.formatId==='2.4'?'Sätze mit Farben gliedern':e.title),make('span',sourceLabel(textFor(e))+' · '+textFor(e).title+' · '+status));choices.append(choice);
       }
       if(!matching.length)choices.append(make('p','Für diese Auswahl gibt es derzeit keine Übungen. Ändere den Text oder den Lernstand.','it-empty'));
     }
@@ -168,7 +172,7 @@
     selected={format:format.id,exercise:id};graded=false;detail.replaceChildren();detail.hidden=false;$('it-overview').hidden=true;
     detail.append(button(queueContext?.type==='text'?'Zurück zu den Aufgaben dieses Textes':'Zurück zu '+format.title,()=>returnToQueue(format.id),'text-button practice-back'));
     const heading=make('section',null,'panel it-task-heading'),title=make('h2',format.id==='2.4'?'Hauptsätze, Gliedsätze und satzwertige Konstruktionen':exercise.title);title.tabIndex=-1;
-    heading.append(make('p',format.id+' · '+format.title,'eyebrow'),title,make('p','Übung '+(queue.indexOf(id)+1)+' von '+queue.length+' in deiner Auswahl','field-help'),make('p',format.id==='2.4'?'Gliedere die Sätze des Interpretationstextes mit den drei Farben HS, GS und sK.':exercise.prompt,'intro'),make('p',points(exercise)+(exercise.wordLimit?' · höchstens '+exercise.wordLimit+' Wörter':''),'field-help'),guide(format));detail.append(heading);
+    heading.append(make('p',format.id+' · '+format.title,'eyebrow'),title,make('p','Übung '+(queue.indexOf(id)+1)+' von '+queue.length+' in deiner Auswahl','field-help'),make('p',format.id==='2.4'?'Gliedere die Sätze des Interpretationstextes mit den drei Farben HS, GS und sK.':exercise.prompt,'intro'));if(exercise.wordLimit)heading.append(make('p','Höchstens '+exercise.wordLimit+' Wörter','field-help'));heading.append(guide(format));detail.append(heading);
     const layout=make('div',null,'it-task-layout'),sources=make('div',null,'it-sources'),text=payload?.text||textFor(exercise),comparison=payload?.comparisonTexts?.find(text=>text.id===exercise.comparisonTextId)||DATA.comparisonTexts?.find(text=>text.id===exercise.comparisonTextId);
     if(text)sources.append(textCard(text,'Interpretationstext'));if(comparison)sources.append(textCard(comparison,'Vergleichstext'));if(exercise.imageId)sources.append(imageCard(exercise.imageId));
     if(format.id==='2.4'){layout.append(sources);detail.append(layout);const nextId=queue[queue.indexOf(id)+1];window.DiscoITSyntax.render({exercise,text,container:layout,onGrade:grade=>record(exercise,grade),onRetry:()=>openExercise(id),onNext:()=>nextId?openExercise(nextId):returnToQueue(format.id),nextLabel:nextId?'Nächste Übung':'Weitere Übungen wählen'});detail.append(related(exercise.textId,id));title.focus({preventScroll:true});window.scrollTo({top:0,behavior:'instant'});return;}
@@ -220,7 +224,7 @@
       }
       const mirClosedOnly=exercise.sourceCollection==='mir'&&exercise.fields.every(field=>['radio','checkboxes','select'].includes(field.type)&&Array.isArray(field.expected));
       if(exercise.modelAnswer&&!mirClosedOnly)feedback.append(make('h4','Musterlösung'),make('p',exercise.modelAnswer));
-      feedback.append(make('h4','Warum diese Lösung passt'),make('p',exercise.explanation));if(exercise.scoringNote)feedback.append(make('p',exercise.scoringNote,'field-help'));
+      feedback.append(make('h4','Warum diese Lösung passt'),make('p',exercise.explanation));
       if(text?.translation){const translation=make('details');translation.append(make('summary','Übersetzung des Übungstextes ansehen'),make('p',text.translation));feedback.append(translation);}
       const nextId=queue[queue.indexOf(id)+1],next=button(nextId?'Nächste Übung mit einem anderen Text':'Weitere Übungen wählen',()=>nextId?openExercise(nextId):returnToQueue(format.id),'button primary');
       // Beim Satzgefüge können mehrere Übungen denselben Text verwenden.
@@ -228,7 +232,7 @@
       if(automatic){record(exercise,correct?'good':'again');feedback.append(make('p',correct?'Richtig gelöst und gespeichert.':'Als „Noch üben“ gespeichert. Die Begründung hilft dir beim nächsten Versuch.','field-help'));}
       else{
         next.disabled=true;feedback.append(make('h4','Prüfe deine offene Antwort'));const rubric=make('ul',null,'it-rubric');
-        for(const criterion of exercise.rubric||[]){const item=make('li'),label=make('label'),tick=make('input');tick.type='checkbox';label.append(tick,document.createTextNode(criterion));item.append(label);rubric.append(item);}
+        for(const criterion of exercise.rubric||[]){const text=learningText(criterion);if(!text)continue;const item=make('li'),label=make('label'),tick=make('input');tick.type='checkbox';label.append(tick,document.createTextNode(text));item.append(label);rubric.append(item);}
         feedback.append(rubric,make('p','Prüfe Inhalt und Begründung anhand der Kriterien. Formulierungen dürfen von der Musterlösung abweichen. Bewerte danach selbst, wie sicher deine Antwort ist.','field-help'));
         const ratings=make('div',null,'rating-buttons'),status=make('p',null,'field-help');status.setAttribute('role','status');
         for(const[grade,label]of[['again','Noch üben'],['good','Verstanden']])ratings.append(button(label,()=>{if(graded)return;record(exercise,grade);for(const option of ratings.children)option.disabled=true;status.textContent='Gespeichert.';next.disabled=false;},'button '+(grade==='good'?'good':'again')));
