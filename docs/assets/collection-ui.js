@@ -146,7 +146,9 @@
     if (!owner) return;
     const heading = el('div','dc-heading'); heading.append(el('div','',''));
     heading.firstChild.append(el('p','dc-kicker','DEINE SAMMLUNG'),el('h2','','Sammelkarten')); heading.lastChild.lastChild.id='dc-title';
-    const refreshButton = button('Aktualisieren',() => refresh()); refreshButton.disabled = loading || mutation; heading.append(refreshButton); section.append(heading);
+    const headingActions=el('div','dc-heading-actions');
+    const deckButton=button('Deck zusammenstellen',()=>{if(window.DiscoBattles?.openDeck)window.DiscoBattles.openDeck();else window.Disco?.showView('battles');},'button primary');headingActions.append(deckButton);
+    const refreshButton = button('Aktualisieren',() => refresh()); refreshButton.disabled = loading || mutation; headingActions.append(refreshButton);heading.append(headingActions); section.append(heading);
     const intro = el('p','dc-intro','Eine Karte je '+(data?.progress?.perDraw||20)+' bearbeitete Aufgaben; je '+(data?.progress?.winsPerDraw||3)+' Quizsiege eine weitere. Dieselbe Aufgabe zählt pro Tag einmal. Deine Beats bleiben erhalten.'); section.append(intro);
     if (data) {
       const p = data.progress, progress = el('div','dc-progress');

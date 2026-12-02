@@ -5,3 +5,9 @@
 @media(max-width:650px){.battle-results{grid-template-columns:1fr}.battle-result>.battle-card{max-width:180px}.battle-result .battle-card-small>img{max-height:160px}.battle-result{padding:14px!important}.battle-result h3{font-size:1rem}.battle-action{font-size:.94rem}}
 
 @media(max-width:650px){.battle-deck-groups{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.battle-deck-tile{padding:6px}.battle-deck-add .dc-card-name{font-size:.83rem}.battle-deck-state{font-size:.72rem}}
+
+.battle-result-title{margin:24px 0 16px;line-height:1.25}.battle-outcome{margin:0 0 24px;padding:18px 20px}
+@media(max-width:650px){.battle-result-title{margin:20px 0 14px}.battle-outcome{padding:14px 16px;margin-bottom:20px}}
+
+.battle-next-round{display:block;margin-top:28px}.battle-results{margin-bottom:8px}
+@media(max-width:650px){.battle-next-round{margin-top:24px}}

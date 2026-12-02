@@ -31,3 +31,5 @@
 @media(max-width:650px){.dc-claim-actions{width:100%}.dc-claim-actions .button{flex:1}.dc-tools .dc-tool{flex-basis:calc(50% - 8px)}.dc-tools .dc-total{width:auto;flex-basis:calc(50% - 8px);margin-top:3px;align-self:flex-end}.dc-tool select{font-size:.8rem;padding-left:9px}.dc-dialog.dc-bulk-dialog{padding:16px}.dc-bulk-results{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.dc-bulk-card .dc-card-name{font-size:.875rem}}
 
 .dc-odds{display:flex;flex-wrap:wrap;gap:6px 16px;color:var(--muted,#5f7180);font-size:.875rem;margin:14px 0}.dc-odds>span{white-space:nowrap}
+
+.dc-heading{flex-wrap:wrap}.dc-heading-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;max-width:100%}
