@@ -2,10 +2,12 @@
 (() => {
   'use strict';
   const APP=window.Disco, DATA=window.DISCO_PRACTICE.it, $=id=>document.getElementById(id);
+  const excluded=new Set(window.DISCO_CONTENT_POLICY?.excludedTextIds||[]);
+  DATA.texts=DATA.texts.filter(t=>!excluded.has(t.id));DATA.exercises=DATA.exercises.filter(e=>!excluded.has(e.textId));
   const catalogue=$('it-catalogue'), detail=$('it-detail');
   const normalize=s=>String(s??'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu,' ').trim().replace(/\s+/g,' ');
   const make=(tag,text,cls)=>{const node=document.createElement(tag);if(text!=null)node.textContent=text;if(cls)node.className=cls;return node;};
-  const drafts=new Map(), filters=new Map(), privateExercises=new Map();
+  const drafts=new Map(), filters=new Map(), privateExercises=new Map(), privateTexts=new Map();
   let selected=null, owner='', graded=false, queue=[], queueContext=null, loadTicket=0;
   const textFor=e=>DATA.texts.find(t=>t.id===e.textId);
   const points=e=>e.maxPoints+' '+(e.maxPoints===1?'Punkt':'Punkte');
@@ -14,7 +16,7 @@
   function record(e,grade){if(graded)return;APP.reviewActivity(e,grade);graded=true;}
   function list(){loadTicket++;selected=null;detail.hidden=true;$('it-overview').hidden=false;render();}
   const collectionFor=exercise=>exercise.sourceCollection||'disco';
-  const sourceLabel=text=>text.sourceCollection==='artes'?'Artes · Lektion '+text.lesson:text.sourceCollection==='mir'?text.sourceNote:text.sourceCollection==='mythology'?[text.author,text.work,text.passage].filter(Boolean).join(' · '):'Disco-Übungstext';
+  const sourceLabel=text=>text.sourceCollection==='samples'?'Freigegebene Probesätze':text.sourceCollection==='artes'?'Artes · Lektion '+text.lesson:text.sourceCollection==='mir'?text.sourceNote:text.sourceCollection==='mythology'?[text.author,text.work,text.passage].filter(Boolean).join(' · '):'Disco-Übungstext';
   function scopeExercises(){
     const collection=$('it-collection').value,lesson=$('it-lesson').value,book=$('it-mir-book').value;
     return DATA.exercises.filter(exercise=>(!collection||collectionFor(exercise)===collection)&&(!(collection==='artes'&&lesson)||exercise.lesson===Number(lesson))&&(!(collection==='mir'&&book)||exercise.book===book)&&(!(collection==='mir'&&lesson)||exercise.sectionId===lesson));
@@ -24,6 +26,7 @@
     return(!group||format.group===group)&&(!query||normalize([format.id,format.title,exercise.title,exercise.prompt||'',textFor(exercise)?.title,sourceLabel(textFor(exercise))].join(' ')).includes(query));
   }
   function render(){
+    for(const b of document.querySelectorAll('[data-it-entry]'))b.setAttribute('aria-pressed',String(b.dataset.itEntry===$('it-display').value));
     catalogue.replaceChildren();const group=$('it-group').value,query=normalize($('it-search').value),scope=scopeExercises();let count=0;
     const matches=(exercise,format)=>!query||normalize([format.id,format.title,exercise.title,exercise.prompt||'',textFor(exercise)?.title,sourceLabel(textFor(exercise))].join(' ')).includes(query);
     if($('it-display').value==='texts'){
@@ -51,18 +54,42 @@
     loadTicket++;selected={text:id};queueContext={type:'text',id};detail.replaceChildren();detail.hidden=false;$('it-overview').hidden=true;
     detail.append(button('Zurück zur Textauswahl',list,'text-button practice-back'));
     const panel=make('section',null,'panel'),heading=make('h2',text.title);heading.tabIndex=-1;panel.append(make('p',sourceLabel(text),'eyebrow'),heading,make('p','Wähle eine Aufgabe. Nach jeder Übung findest du eine Lösung, Prüfkriterien und eine Erklärung.','intro'));
-    const exercises=scopeExercises().filter(exercise=>exercise.textId===id).filter(matchesFilters);queue=exercises.map(exercise=>exercise.id);panel.append(button('Jeden Satz dieses Textes gliedern',()=>openSentenceWorkshop(id),'button primary'));
+    const exercises=DATA.exercises.filter(exercise=>exercise.textId===id);queue=exercises.map(exercise=>exercise.id);panel.append(button('Jeden Satz dieses Textes gliedern',()=>openSentenceWorkshop(id),'button primary'),button('Präfix und Suffix an diesem Text üben',()=>openWorkshop(id,'1.2')));
+    panel.append(make('h3','Vorbereitete Aufgaben mit Lösungen'));
     for(const exercise of exercises){
       const format=DATA.formats.find(format=>format.id===exercise.formatId),choice=button('',()=>openExercise(exercise.id),'it-exercise-choice');choice.dataset.exerciseId=exercise.id;
       const state=progress(exercise),status=!state?.reps?'Noch nicht bearbeitet':state.lastGrade==='again'?'Noch üben':'Bearbeitet';
       choice.append(make('strong',exercise.formatId==='2.4'?'Sätze mit Farben gliedern':exercise.title),make('span',format.id+' · '+format.title+' · '+points(exercise)+' · '+status));panel.append(choice);
     }
-    detail.append(panel);heading.focus({preventScroll:true});window.scrollTo({top:0,behavior:'instant'});
+    panel.append(formatChoices(id));detail.append(panel);heading.focus({preventScroll:true});window.scrollTo({top:0,behavior:'instant'});
+  }
+  function formatChoices(textId,currentId=''){
+    const section=make('details',null,'it-text-formats');section.append(make('summary','Alle '+DATA.formats.length+' IT-Formate an diesem Text'),make('p','Öffne eine vorbereitete Aufgabe oder die textbezogene Formatwerkstatt. Vergleichsformate brauchen eine zweite Vorlage; ein sprachliches Merkmal muss im Text wirklich vorkommen.','field-help'));
+    const choices=make('div',null,'it-format-grid');for(const f of DATA.formats){const existing=DATA.exercises.filter(e=>e.textId===textId&&e.formatId===f.id&&e.id!==currentId),b=button('',()=>openTextFormat(textId,f.id),'it-format-choice');b.append(make('strong',f.id+' · '+f.title),make('span',existing.length?existing.length+' vorbereitete '+(existing.length===1?'Aufgabe':'Aufgaben'):'Formatwerkstatt'));b.dataset.textId=textId;b.dataset.formatId=f.id;choices.append(b);}section.append(choices);return section;
+  }
+  function related(textId,currentId=''){
+    const section=make('details',null,'panel it-related');section.append(make('summary','Weitere Aufgaben zu diesem Text'),button('Alle Aufgaben dieses Textes',()=>openText(textId),'button primary'));
+    for(const e of DATA.exercises.filter(e=>e.textId===textId&&e.id!==currentId)){const f=DATA.formats.find(f=>f.id===e.formatId),b=button(f.id+' · '+f.title+' — '+e.title,()=>{queue=DATA.exercises.filter(t=>t.textId===textId).map(t=>t.id);queueContext={type:'text',id:textId};openExercise(e.id);},'it-exercise-choice');section.append(b);}section.append(formatChoices(textId,currentId));return section;
+  }
+  function openTextFormat(textId,formatId){
+    const text=DATA.texts.find(t=>t.id===textId),format=DATA.formats.find(f=>f.id===formatId);if(!text||!format)return;loadTicket++;selected={text:textId,format:formatId};queueContext={type:'text',id:textId};const tasks=DATA.exercises.filter(e=>e.textId===textId&&e.formatId===formatId);queue=tasks.map(e=>e.id);detail.hidden=false;$('it-overview').hidden=true;
+    const panel=make('section',null,'panel');panel.append(make('p',text.title,'eyebrow'),make('h2',format.id+' · '+format.title),guide(format));for(const e of tasks)panel.append(button(e.title,()=>openExercise(e.id),'it-exercise-choice'));
+    panel.append(button(['1.2','2.4'].includes(formatId)?'Am ganzen Text üben':'Textbezogene Formatwerkstatt öffnen',()=>openWorkshop(textId,formatId),'button primary'));detail.replaceChildren(button('Zu allen Aufgaben dieses Textes',()=>openText(textId),'text-button practice-back'),panel);window.scrollTo({top:0,behavior:'instant'});
+  }
+  async function loadText(textId){
+    const meta=DATA.texts.find(t=>t.id===textId);if(!meta||excluded.has(textId))throw Error('Dieser Text ist nicht verfügbar.');if(!meta.privateContent)return meta;
+    const uid=window.DiscoCloud?.user?.id||'',key=uid+':'+textId;if(privateTexts.has(key))return {...meta,...privateTexts.get(key)};
+    const payload=await privateRequest(textId,uid,'/api/it-text/');if(payload.text?.id!==textId)throw Error('Der Text konnte nicht zugeordnet werden.');privateTexts.set(key,payload.text);return {...meta,...payload.text};
+  }
+  async function openWorkshop(textId,formatId){
+    const ticket=++loadTicket,uid=window.DiscoCloud?.user?.id||'',format=DATA.formats.find(f=>f.id===formatId);if(!format)return;selected={text:textId,format:formatId};detail.hidden=false;$('it-overview').hidden=true;detail.replaceChildren(make('p','Textwerkstatt wird geladen …','panel'));
+    try{const text=await loadText(textId);if(ticket!==loadTicket||uid!==(window.DiscoCloud?.user?.id||''))return;let done=false;const index=DATA.formats.findIndex(f=>f.id===formatId),item=text.workshopKeys?{progressId:'it:workshop:'+text.id+':'+formatId,rewardKey:text.workshopKeys.slice(index*16,(index+1)*16)}:null;const workshop=window.DiscoITWorkshop.create({text,format,otherTexts:DATA.texts,loadText,onGrade:grade=>{if(done||!item||uid!==(window.DiscoCloud?.user?.id||''))return;done=true;APP.reviewActivity(item,grade);}});detail.replaceChildren(button('Zu allen Aufgaben dieses Textes',()=>openText(textId),'text-button practice-back'),textCard(text,'Textgrundlage'),workshop,related(textId));window.scrollTo({top:0,behavior:'instant'});
+    }catch(error){if(ticket===loadTicket)detail.replaceChildren(make('p',error.message,'panel'),button('Erneut versuchen',()=>openWorkshop(textId,formatId)),button('Zurück',()=>openText(textId)));}
   }
   async function openSentenceWorkshop(textId){
-    const text=DATA.texts.find(t=>t.id===textId),exercise=DATA.exercises.find(e=>e.textId===textId);if(!text||!exercise)return;const ticket=++loadTicket,uid=window.DiscoCloud?.user?.id||'';detail.replaceChildren(make('p','Satzwerkstatt wird geladen …','panel'));
-    try{let payload;if(exercise.privateContent){payload=privateExercises.get(exercise.id)||await privateRequest(exercise.id,uid);if(payload.text?.id!==textId)throw Error('Der Text konnte nicht zugeordnet werden.');privateExercises.set(exercise.id,payload);}if(ticket!==loadTicket||uid!==(window.DiscoCloud?.user?.id||''))return;
-      const source=textCard(payload?.text||text,'Satzwerkstatt');source.querySelector('.it-text-help').open=true;detail.replaceChildren(button('Zurück zu den Aufgaben dieses Textes',()=>openText(textId),'text-button practice-back'),source);window.scrollTo({top:0,behavior:'instant'});
+    const text=DATA.texts.find(t=>t.id===textId);if(!text)return;const ticket=++loadTicket,uid=window.DiscoCloud?.user?.id||'';detail.replaceChildren(make('p','Satzwerkstatt wird geladen …','panel'));
+    try{const loaded=await loadText(textId);if(ticket!==loadTicket||uid!==(window.DiscoCloud?.user?.id||''))return;
+      const source=textCard(loaded,'Satzwerkstatt');if(source.tagName==='DETAILS')source.open=true;source.querySelector('.it-text-help').open=true;detail.replaceChildren(button('Zurück zu den Aufgaben dieses Textes',()=>openText(textId),'text-button practice-back'),source,related(textId));window.scrollTo({top:0,behavior:'instant'});
     }catch(error){if(ticket===loadTicket)detail.replaceChildren(make('p',error.message,'panel'),button('Erneut versuchen',()=>openSentenceWorkshop(textId)),button('Zurück',()=>openText(textId)));}
   }
   function guide(format){
@@ -108,16 +135,17 @@
       if(text.referenceNotes?.length){const notes=make('details');notes.append(make('summary','Hinweise zum Buchwortlaut'));for(const note of text.referenceNotes)notes.append(make('p','Zeile '+note.line+': '+note.note));section.append(notes);}
       if(text.glossary?.length){const box=make('details'),dl=make('dl',null,'it-glossary');box.append(make('summary','Vokabelangaben'));for(const term of text.glossary)dl.append(make('dt',term.term),make('dd',term.meaning));box.append(dl);section.append(box);}
       section.append(make('p',text.kind||'Disco-Übungstext','field-help'));section.append(window.DiscoITTextHelp.create(text));
+      if(text.originalPrompt){const exercise=make('details');exercise.append(make('summary','Grammatik zum Probesatz'),make('p',text.originalPrompt));const answer=make('textarea');answer.rows=4;answer.setAttribute('aria-label','Grammatik zum Probesatz');exercise.append(answer);const solution=make('details');solution.append(make('summary','Lösung und Erklärung'),make('p',text.modelAnswer));exercise.append(solution);section.append(exercise);}
     }else for(const paragraph of(text.text||'').split(/\n+/))section.append(make('p',paragraph));
-    return section;
+    if(matchMedia('(max-width:650px)').matches){const fold=make('details',null,'panel it-mobile-source');fold.append(make('summary',kind+' · '+text.title),section);section.classList.remove('panel');return fold;}return section;
   }
   function imageCard(id){
     const illustration=window.DiscoITImages.render(id,DATA.images?.find(image=>image.id===id)),figure=make('figure',null,'it-image');
     figure.innerHTML=illustration.svg;figure.append(make('figcaption',illustration.caption));return figure;
   }
-  async function privateRequest(id,uid){
+  async function privateRequest(id,uid,prefix='/api/it/'){
     if(!uid)throw Error('Melde dich bei Disco an, um die Buchaufgabe zu öffnen.');
-    const path='/api/it/'+id,key=new URL('offline-it/'+uid+path,document.baseURI).href;let cache=null;
+    const path=prefix+id,key=new URL('offline-it/'+uid+path,document.baseURI).href;let cache=null;
     try{if('caches'in window)cache=await caches.open('disco-private-it-v1');}catch{}
     try{const data=await window.DiscoCloud.api(path);if(uid!==window.DiscoCloud?.user?.id)throw Error('Das Konto wurde gewechselt.');try{if(cache)await cache.put(key,new Response(JSON.stringify(data),{headers:{'Content-Type':'application/json'}}));}catch{}return data;}
     catch(error){if([401,403,404].includes(error.status)||uid!==window.DiscoCloud?.user?.id)throw error;let saved=null;try{if(cache)saved=await cache.match(key);}catch{}if(saved)return saved.json();throw error;}
@@ -143,7 +171,7 @@
     heading.append(make('p',format.id+' · '+format.title,'eyebrow'),title,make('p','Übung '+(queue.indexOf(id)+1)+' von '+queue.length+' in deiner Auswahl','field-help'),make('p',format.id==='2.4'?'Gliedere die Sätze des Interpretationstextes mit den drei Farben HS, GS und sK.':exercise.prompt,'intro'),make('p',points(exercise)+(exercise.wordLimit?' · höchstens '+exercise.wordLimit+' Wörter':''),'field-help'),guide(format));detail.append(heading);
     const layout=make('div',null,'it-task-layout'),sources=make('div',null,'it-sources'),text=payload?.text||textFor(exercise),comparison=payload?.comparisonTexts?.find(text=>text.id===exercise.comparisonTextId)||DATA.comparisonTexts?.find(text=>text.id===exercise.comparisonTextId);
     if(text)sources.append(textCard(text,'Interpretationstext'));if(comparison)sources.append(textCard(comparison,'Vergleichstext'));if(exercise.imageId)sources.append(imageCard(exercise.imageId));
-    if(format.id==='2.4'){layout.append(sources);detail.append(layout);const nextId=queue[queue.indexOf(id)+1];window.DiscoITSyntax.render({exercise,text,container:layout,onGrade:grade=>record(exercise,grade),onRetry:()=>openExercise(id),onNext:()=>nextId?openExercise(nextId):returnToQueue(format.id),nextLabel:nextId?'Nächste Übung':'Weitere Übungen wählen'});title.focus({preventScroll:true});window.scrollTo({top:0,behavior:'instant'});return;}
+    if(format.id==='2.4'){layout.append(sources);detail.append(layout);const nextId=queue[queue.indexOf(id)+1];window.DiscoITSyntax.render({exercise,text,container:layout,onGrade:grade=>record(exercise,grade),onRetry:()=>openExercise(id),onNext:()=>nextId?openExercise(nextId):returnToQueue(format.id),nextLabel:nextId?'Nächste Übung':'Weitere Übungen wählen'});detail.append(related(exercise.textId,id));title.focus({preventScroll:true});window.scrollTo({top:0,behavior:'instant'});return;}
     const form=make('form',null,'panel it-answer-form');form.noValidate=true;const controls=[],saved=drafts.get(id)||{};
     for(const[fieldIndex,field]of exercise.fields.entries()){
       const box=make('fieldset',null,'it-answer-field');box.dataset.fieldId=field.id;box.append(make('legend',field.label));const inputs=[];
@@ -208,7 +236,7 @@
       }
       const navigation=make('div',null,'it-next-actions');navigation.append(next,button('Noch einmal bearbeiten',()=>{drafts.delete(id);openExercise(id);}));feedback.append(navigation);feedback.scrollIntoView({block:'start',behavior:'smooth'});
     };
-    title.focus({preventScroll:true});window.scrollTo({top:0,behavior:'instant'});
+    detail.append(related(exercise.textId,id));title.focus({preventScroll:true});window.scrollTo({top:0,behavior:'instant'});
   }
   for(const group of new Set(DATA.formats.map(f=>f.group)))$('it-group').append(new Option(group,group));
   function populateSections(){
@@ -223,7 +251,8 @@
   $('it-collection').onchange=()=>{$('it-mir-book').value='';populateSections();$('it-display').value=$('it-collection').value?'texts':'formats';render();};
   $('it-mir-book').onchange=()=>{populateSections();render();};
   $('it-group').onchange=render;$('it-lesson').onchange=render;$('it-display').onchange=render;$('it-search').oninput=render;
-  function clearPrivate(){loadTicket++;privateExercises.clear();drafts.clear();filters.clear();queue=[];queueContext=null;}
+  for(const b of document.querySelectorAll('[data-it-entry]'))b.onclick=()=>{$('it-display').value=b.dataset.itEntry;list();};
+  function clearPrivate(){loadTicket++;privateExercises.clear();privateTexts.clear();drafts.clear();filters.clear();queue=[];queueContext=null;}
   window.DiscoIT={open(){const uid=window.DiscoCloud?.user?.id||'';if(uid!==owner){owner=uid;clearPrivate();list();}else if(!selected)render();},openFormat,openText,openExercise};
   window.addEventListener('disco:logout',()=>{owner='';selected=null;graded=false;clearPrivate();detail.replaceChildren();detail.hidden=true;$('it-overview').hidden=false;catalogue.replaceChildren();});
 })();

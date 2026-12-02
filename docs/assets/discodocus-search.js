@@ -43,7 +43,7 @@
   $('dino-question').placeholder='Zum Beispiel AcI, monēre, Passwort oder Quiz';form.querySelector('label').textContent='Was suchst du oder möchtest du verstehen?';
   document.querySelector('.dino-top-help')?.remove();
   const launcher=create('button',null,'dino-help-launcher');launcher.type='button';launcher.id='discodocus-launcher';launcher.setAttribute('aria-label','Discodocus: Suche und Hilfe öffnen');launcher.title='Hilfe für ganz Disco';
-  const image=create('img');image.src='assets/discodocus-question-v2.webp';image.alt='';launcher.append(image,create('span','Hilfe','dino-help-label'));$('private-app').append(launcher);
+  const image=create('img');image.src='assets/discodocus-question-v2.webp';image.alt='';launcher.append(image);$('private-app').append(launcher);
   let opening=false,openingTimer;launcher.onclick=()=>{if(opening)return;opening=true;launcher.classList.add('munch');const uid=window.DiscoCloud.user?.id;openingTimer=setTimeout(()=>{if(uid&&uid===window.DiscoCloud.user?.id)openGlobal();launcher.classList.remove('munch');opening=false;},matchMedia('(prefers-reduced-motion: reduce)').matches?0:280);};
   $('discodocus-dialog').addEventListener('close',()=>{ticket++});
   document.querySelectorAll('#discodocus-welcome .primary,.dino-help-intro .primary').forEach(b=>b.onclick=openGlobal);
