@@ -28,6 +28,13 @@ function selectCards(cards,progress,s,now=Date.now(),rng=Math.random){
  return chosen;
 }
 function stats(cards,progress,now=Date.now()){let seen=0,due=0,difficult=0;for(const c of cards){const p=progress[c.id];if(p){seen++;if(p.due<=now)due++;if(p.difficult)difficult++;}}return {total:cards.length,seen,due,difficult};}
+function selectReviewCards(cards,progress,{book,mode,limit},now=Date.now(),rng=Math.random){
+ if(!['seen','due','difficult'].includes(mode))return [];
+ const candidates=cards.filter(c=>{const p=progress[c.id];return c.book===book&&p&&(mode==='seen'||(mode==='due'?p.due<=now:p.difficult));});
+ const order=mode==='due'?candidates.sort((a,b)=>progress[a.id].due-progress[b.id].due):shuffle(candidates,rng),chosen=[];
+ while(order.length&&chosen.length<limit){let i=order.findIndex(c=>c.noteId!==chosen.at(-1)?.noteId);if(i<0)i=0;chosen.push(order.splice(i,1)[0]);}
+ return chosen;
+}
 function cleanProgress(value,ids){
  if(!value||typeof value!=='object'||Array.isArray(value))throw new Error('Fortschrittsdaten fehlen.');
  const out={};
@@ -42,5 +49,5 @@ function cleanProgress(value,ids){
 }
 function mergeProgress(old,incoming){const merged={...old};for(const [id,p] of Object.entries(incoming))if(!merged[id]||p.updated>merged[id].updated)merged[id]=p;return merged;}
 function cloze(text,index,reveal){return text.replace(/{{c(\d+)::([\s\S]*?)}}/g,(_all,n,inside)=>{const parts=inside.split('::'),answer=parts[0],hint=parts.slice(1).join('::');if(+n!==index)return answer;return reveal?`<mark class="cloze-answer">${answer}</mark>`:`<span class="gap">${hint?'['+hint+']':'…'}</span>`;});}
-return {DAY,INTERVALS,AREAS,review,filterCards,eligible,selectCards,stats,cleanProgress,mergeProgress,cloze,dayKey};
+return {DAY,INTERVALS,AREAS,review,filterCards,eligible,selectCards,selectReviewCards,stats,cleanProgress,mergeProgress,cloze,dayKey};
 });

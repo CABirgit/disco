@@ -11,7 +11,7 @@
   let owner = '', epoch = 0, revision = 0, data = null, error = '', loading = false;
   let inFlight = null, mutation = false, wantedRefresh = false, wantedAuto = false;
   let baseline = null, autoPending = false, autoCardId = '', autoTimer = 0, filter = 'all', visibility = 'visible', dialogCard = null, returnFocus = null;
-  let section, dialog, oldPanel, returnCardId = '';
+  let section, dialog, oldPanel, returnCardId = '', sorting = 'rarity', bulkSummary = null;
 
   function storageKey(kind, id = owner) { return 'disco:collection:' + kind + ':' + id; }
   function readStorage(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } }
@@ -40,6 +40,7 @@
     if (id === owner) return !!id;
     clearState(); owner = id;
     if (id) {
+      const savedSort=readStorage(storageKey('sort'));if(['rarity','newest','oldest'].includes(savedSort))sorting=savedSort;
       const cached = readStorage(storageKey('cache'));
       if (cached) data = clean(cached);
       // A cached response never establishes a fresh entitlement. The first server response does.
@@ -62,7 +63,7 @@
     wantedRefresh = wantedAuto = autoPending = false; autoCardId = ''; baseline = null; filter = 'all'; visibility = 'visible'; dialogCard = null;
     if (dialog?.open) dialog.close();
     if (dialog) { dialog.replaceChildren(); dialog.remove(); dialog = null; }
-    returnFocus = null; returnCardId = '';
+    returnFocus = null; returnCardId = '';sorting='rarity';bulkSummary=null;
   }
   function reset() { clearState(); render(); }
   function el(tag, className = '', text) {
@@ -82,6 +83,13 @@
   }
   function name(c) { return window.DiscoClub?.FIGURES?.find(f => f.id === c.figureId)?.name || 'Sammelfigur'; }
   function rarity(c) { return RARITIES.find(r => r.id === c.rarity)?.name || ''; }
+  function remainingCards() { return number(data?.pendingDraws)+(data?.cards.filter(c=>!c.revealedAt).length||0); }
+  function compareCards(a,b) {
+    const date=number(b.createdAt)-number(a.createdAt);
+    if(sorting==='oldest')return -date||a.id.localeCompare(b.id);
+    if(sorting==='newest')return date||a.id.localeCompare(b.id);
+    return RARITIES.findIndex(r=>r.id===b.rarity)-RARITIES.findIndex(r=>r.id===a.rarity)||date||a.id.localeCompare(b.id);
+  }
   function art(c) {
     const C = window.DiscoClub;
     if (!c.revealedAt || !c.figureId) return null;
@@ -108,6 +116,7 @@
       e.stopPropagation(); if (c.revealedAt) openFigure(c); else openCard(c);
     },'dc-card-button');
     b.setAttribute('aria-label',b.textContent);b.textContent='';
+    b.disabled=mutation&&!c.revealedAt;
     b.dataset.cardId = c.id;
     if (c.revealedAt) {
       const image = art(c); if (image) b.append(image); else b.append(el('span','dc-art-unavailable','Figurenansicht wird vorbereitet.'));
@@ -147,16 +156,20 @@
         if(!c.complete)box.append(el('p','field-help','Zu Beginn: Bronze 55 %, Silber 28 %, Gold 12 %, Holo 4 %, Mythisch 1 %. Sind niedrigere Stufen vollständig, steigen die Chancen der verbleibenden Stufen.'));section.append(box);
       }
       const pending = data.cards.filter(c => !c.revealedAt);
-      if (data.pendingDraws || pending.length || readStorage(storageKey('request'))) {
+      if (data.pendingDraws || pending.length || readStorage(storageKey('request')) || readStorage(storageKey('open-all'))) {
         const claim = el('div','dc-claim');
         claim.append(el('span','',data.pendingDraws ? data.pendingDraws + (data.pendingDraws === 1 ? ' neue Karte wartet auf dich.' : ' neue Karten warten auf dich.') : pending.length + (pending.length === 1 ? ' Karte ist noch verdeckt.' : ' Karten sind noch verdeckt.')));
-        const b=button(data.pendingDraws || readStorage(storageKey('request')) ? 'Karte abholen' : 'Karte aufdecken',() => data.pendingDraws || readStorage(storageKey('request')) ? draw() : openCard(pending[0]),'button primary'); b.disabled=mutation; claim.append(b); section.append(claim);
+        const actions=el('div','dc-claim-actions');
+        const b=button(data.pendingDraws || readStorage(storageKey('request')) ? 'Karte abholen' : 'Karte aufdecken',() => data.pendingDraws || readStorage(storageKey('request')) ? draw() : openCard(pending[0]),'button primary'); b.disabled=mutation||!remainingCards()&&!readStorage(storageKey('request'));actions.append(b);
+        if(remainingCards()>1||readStorage(storageKey('open-all'))){const all=button(readStorage(storageKey('open-all'))?'Öffnen fortsetzen':'Alle öffnen',openAll);all.disabled=mutation;actions.append(all);}claim.append(actions);section.append(claim);
       }
       const tools = el('div','dc-tools'),label=el('label','','Seltenheit'),select=el('select'); select.id='dc-rarity-filter';label.htmlFor=select.id;
       for (const r of [{id:'all',name:'Alle'},...RARITIES]) { const o=el('option','',r.name);o.value=r.id;select.append(o); } select.value=filter;
-      select.onchange=()=>{filter=select.value;render();$('dc-rarity-filter')?.focus();};tools.append(label,select,el('span','dc-total',data.cards.length+' Karten'));section.append(tools);
+      select.onchange=()=>{filter=select.value;render();$('dc-rarity-filter')?.focus();};const rarityField=el('div','dc-tool');rarityField.append(label,select);tools.append(rarityField,el('span','dc-total',data.cards.length+' Karten'));section.append(tools);
       const showLabel=el('label','','Ansicht'),show=el('select');show.id='dc-visibility-filter';showLabel.htmlFor=show.id;
-      for(const[value,text]of[['visible','Sichtbare Karten'],['hidden','Ausgeblendete Karten'],['all','Alle Karten']]){const o=el('option','',text);o.value=value;show.append(o);}show.value=visibility;show.onchange=()=>{visibility=show.value;render();$('dc-visibility-filter')?.focus();};tools.append(showLabel,show);
+      for(const[value,text]of[['visible','Sichtbare Karten'],['hidden','Ausgeblendete Karten'],['all','Alle Karten']]){const o=el('option','',text);o.value=value;show.append(o);}show.value=visibility;show.onchange=()=>{visibility=show.value;render();$('dc-visibility-filter')?.focus();};const visibilityField=el('div','dc-tool');visibilityField.append(showLabel,show);tools.append(visibilityField);
+      const sortLabel=el('label','','Sortieren'),sort=el('select');sort.id='dc-sort';sortLabel.htmlFor=sort.id;
+      for(const[value,text]of[['rarity','Seltenheit'],['newest','Neueste zuerst'],['oldest','Älteste zuerst']]){const o=el('option','',text);o.value=value;sort.append(o);}sort.value=sorting;sort.onchange=()=>{sorting=sort.value;writeStorage(storageKey('sort'),sorting);render();$('dc-sort')?.focus();};const sortField=el('div','dc-tool');sortField.append(sortLabel,sort);tools.append(sortField);
       section.append(el('p','field-help','Doppelte Karten erscheinen zusammen mit ihrer Anzahl. Ausgeblendete Karten sind auch für Freundinnen und Freunde verborgen.'));
       const grid=el('div','dc-grid');
       const groups=new Map(); for (const c of data.cards) {
@@ -165,7 +178,8 @@
         const key=c.revealedAt ? c.figureId+':'+c.rarity+':'+!!c.hidden : c.id;
         if (!groups.has(key)) groups.set(key,[]); groups.get(key).push(c);
       }
-      for (const list of groups.values()) grid.append(makeCard(list.find(c=>c.id===data.activeCardId)||list[0],list.length,list));
+      const ordered=[...groups.values()].map(list=>list.sort(compareCards)).sort((a,b)=>compareCards(a[0],b[0]));
+      for (const list of ordered) grid.append(makeCard(list.find(c=>c.id===data.activeCardId)||list[0],list.length,list));
       if (!groups.size) grid.append(el('p','dc-empty',!data.cards.length ? 'Deine Sammlung beginnt mit deiner ersten Karte.' : 'In dieser Ansicht sind keine Karten vorhanden.'));
       section.append(grid);
     }
@@ -195,18 +209,47 @@
     catch(e) { if(valid(current)){error=e.message||'Das hat gerade nicht geklappt. Bitte versuche es erneut.';render();renderDialog(error);} }
     finally { if(valid(current)){mutation=false;render();renderDialog();if(wantedRefresh){const auto=wantedAuto;wantedRefresh=wantedAuto=false;refresh({autoReveal:auto});}scheduleAuto();} }
   }
-  async function draw(automatic = false) {
+  async function draw(automatic = false, replaceCurrent = false) {
     if(!account() || mutation)return;
     const id=requestId();
     return mutate('/api/me/collection/draw',{requestId:id},response=>{
       writeStorage(storageKey('request'),null);autoPending=false;const c=card(response.card);
-      if(c){if(automatic&&!safeToOpen()){autoCardId=c.id;autoPending=true;}else{autoCardId='';openCard(c);}}
+      if(c){if(automatic&&!safeToOpen()){autoCardId=c.id;autoPending=true;}else if(!replaceCurrent||dialog?.open){autoCardId='';openCard(c,replaceCurrent);}}
     });
   }
   async function reveal() {
     if(!dialogCard || dialogCard.revealedAt || mutation)return;
     const id=dialogCard.id;
     return mutate('/api/me/collection/reveal',{cardId:id},response=>{const c=card(response.card);if(c && dialogCard?.id===id){dialogCard=c;renderDialog();}});
+  }
+  function nextCard() {
+    if(mutation||!dialogCard?.revealedAt)return;
+    const next=data?.cards.find(c=>!c.revealedAt);
+    if(next)openCard(next,true);else if(data?.pendingDraws||readStorage(storageKey('request')))draw(false,true);
+  }
+  async function openAll() {
+    if(!account()||mutation)return;
+    if(document.querySelector('dialog[open]')&&!dialog?.open)return;
+    const current=stamp(),key=storageKey('open-all');let job=readStorage(key);
+    if(!job||typeof job.requestId!=='string'||!Array.isArray(job.ids))job={requestId:crypto.randomUUID(),ids:[]};
+    writeStorage(key,job);ensureDialog();
+    if(!dialog.open){returnFocus=document.activeElement;returnCardId=dialogCard?.id||'';}
+    dialogCard=null;bulkSummary={ids:job.ids,remaining:remainingCards(),complete:false};
+    autoPending=false;autoCardId='';error='';mutation=true;revision++;render();renderDialog();if(!dialog.open)dialog.showModal();
+    try {
+      while(valid(current)){
+        const response=await cloud().api('/api/me/collection/open-all',{method:'POST',data:{requestId:job.requestId}});
+        if(!valid(current))return;
+        if(!response.opened||!Array.isArray(response.opened.cardIds))throw Error('Die Karten konnten noch nicht vollständig geöffnet werden. Bitte versuche es erneut.');
+        accept(response.collection);writeStorage(storageKey('request'),null);
+        const ids=[...new Set([...job.ids,...response.opened.cardIds])];
+        bulkSummary={ids,remaining:number(response.opened.remaining),complete:!response.opened.remaining};
+        if(!response.opened.remaining){writeStorage(key,null);renderDialog();break;}
+        // Persist the next request before sending it. A lost response retries that exact batch.
+        job={requestId:crypto.randomUUID(),ids};writeStorage(key,job);renderDialog();
+      }
+    }catch(e){if(valid(current)){error=e.message||'Das Öffnen wurde unterbrochen. Du kannst es fortsetzen.';render();renderDialog(error);}}
+    finally{if(valid(current)){mutation=false;render();renderDialog();if(wantedRefresh){const auto=wantedAuto;wantedRefresh=wantedAuto=false;refresh({autoReveal:auto});}scheduleAuto();}}
   }
   async function equip(c) {
     if(!c?.revealedAt || mutation)return;
@@ -221,19 +264,20 @@
     const currentDialog=dialog;
     currentDialog.addEventListener('close',()=>{
       if(dialog!==currentDialog)return;
-      dialogCard=null;currentDialog.replaceChildren();
+      dialogCard=null;bulkSummary=null;currentDialog.replaceChildren();
       const replacement=[...(section?.querySelectorAll('[data-card-id]')||[])].find(n=>n.dataset.cardId===returnCardId);
       if(returnFocus?.isConnected)returnFocus.focus();else if(replacement)replacement.focus();else section?.querySelector('button:not(:disabled)')?.focus();
       returnFocus=null;returnCardId='';
     });
     currentDialog.addEventListener('click',e=>{if(e.target===currentDialog)currentDialog.close();});
   }
-  function openCard(c) {
-    if(!c || document.querySelector('dialog[open]'))return;
-    ensureDialog();returnFocus=document.activeElement;returnCardId=c.id;dialogCard=card(c);renderDialog();dialog.showModal();
+  function openCard(c, replaceCurrent = false) {
+    if(!c || document.querySelector('dialog[open]')&&!(replaceCurrent&&dialog?.open))return;
+    ensureDialog();if(!dialog.open)returnFocus=document.activeElement;returnCardId=c.id;dialogCard=card(c);bulkSummary=null;renderDialog();if(!dialog.open)dialog.showModal();
     dialog.querySelector('button.dc-reveal-button,button')?.focus();
   }
   function renderDialog(message = '') {
+    if(bulkSummary&&dialog){renderBulkSummary(message);return;}
     if(!dialogCard || !dialog)return;
     const hadFocus=dialog.contains(document.activeElement);
     const c=dialogCard;dialog.replaceChildren();
@@ -253,9 +297,26 @@
     dialog.append(face);
     const status=el('p','dc-dialog-status',message || error);status.setAttribute('role','status');dialog.append(status);
     const actions=el('div','dc-dialog-actions');
-    if(c.revealedAt){const active=data?.activeCardId===c.id,b=button(active?'Deine Profilkarte':'Als Profilkarte verwenden',()=>equip(c),'button primary');b.disabled=active||mutation;actions.append(b);}
+    if(c.revealedAt){
+      if(remainingCards()){const next=button('Nächste Karte',nextCard,'button primary');next.disabled=mutation;actions.append(next);}
+      const active=data?.activeCardId===c.id,b=button(active?'Deine Profilkarte':'Als Profilkarte verwenden',()=>equip(c),'button secondary');b.disabled=active||mutation;actions.append(b);
+    }
+    if(remainingCards()>(c.revealedAt?0:1)||readStorage(storageKey('open-all'))){const all=button(readStorage(storageKey('open-all'))?'Öffnen fortsetzen':'Alle öffnen',openAll,'button secondary');all.disabled=mutation;actions.append(all);}
     actions.append(button('Weiterlernen',()=>dialog.close(),'button secondary'));dialog.append(actions);
     if(dialog.open&&(hadFocus||document.activeElement===document.body))dialog.querySelector('.dc-reveal-button:not(:disabled),.dc-dialog-actions .primary:not(:disabled),.dc-dialog-close')?.focus();
+  }
+  function renderBulkSummary(message='') {
+    const hadFocus=dialog.contains(document.activeElement),summary=bulkSummary;dialog.replaceChildren();
+    const top=el('div','dc-dialog-top'),title=el('h2','',mutation?'Karten werden aufgedeckt …':summary.complete?'Deine aufgedeckten Karten':'Karten öffnen');title.id='dc-dialog-title';top.append(title,button('Schließen',()=>dialog.close(),'dc-dialog-close'));dialog.append(top);
+    const cards=summary.ids.map(id=>data?.cards.find(c=>c.id===id&&c.revealedAt)).filter(Boolean);
+    dialog.append(el('p','dc-dialog-copy',cards.length+(cards.length===1?' Karte aufgedeckt.':' Karten aufgedeckt.')+(summary.remaining?' Noch '+summary.remaining+' übrig.':'')));
+    const counts=RARITIES.slice().reverse().map(r=>{const n=cards.filter(c=>c.rarity===r.id).length;return n?n+' '+r.name:'';}).filter(Boolean);
+    if(counts.length)dialog.append(el('p','dc-bulk-counts',counts.join(' · ')));
+    const groups=new Map();for(const c of cards){const key=c.figureId+':'+c.rarity;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(c);}
+    const list=el('div','dc-bulk-results');for(const group of [...groups.values()].sort((a,b)=>compareCards(a[0],b[0]))){const c=group[0],b=button(name(c)+' · '+rarity(c)+(group.length>1?' ×'+group.length:''),()=>{dialog.close();openFigure(c);},'dc-bulk-card dc-rarity-'+c.rarity);list.append(b);}dialog.append(list);
+    const status=el('p','dc-dialog-status',message||error);status.setAttribute('role','status');dialog.append(status);
+    const actions=el('div','dc-dialog-actions');if(!mutation&&!summary.complete){actions.append(button('Öffnen fortsetzen',openAll,'button primary'));}actions.append(button('Weiterlernen',()=>dialog.close(),'button secondary'));dialog.append(actions);
+    if(dialog.open&&(hadFocus||document.activeElement===document.body))dialog.querySelector('.dc-dialog-actions .primary,.dc-dialog-close')?.focus();
   }
   function safeToOpen() {
     return !document.hidden && !document.querySelector('dialog[open]') && !document.activeElement?.closest('input,textarea,select,[contenteditable="true"]') &&
