@@ -76,3 +76,13 @@ body[data-view=grammar] #grammar-table tbody tr:nth-child(even) td{background:#e
 
 #it-overview label:has(#it-display){display:none}
 .it-workshop .practice-option{flex-direction:row;align-items:flex-start}.it-workshop .practice-option input[type=checkbox]{width:20px;height:20px;flex:none;margin-top:3px}
+
+/* Keep the iOS status area opaque and leave the logo below its safe inset. */
+@media(max-width:870px){
+ .sidebar{padding-top:calc(18px + env(safe-area-inset-top,0px));padding-left:max(22px,env(safe-area-inset-left,0px));padding-right:max(22px,env(safe-area-inset-right,0px));background:var(--sidebar-blue,#172d3e)}
+ .sidebar::before{content:"";position:fixed;z-index:90;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:var(--sidebar-blue,#172d3e);pointer-events:none}
+ .workspace main{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+}
+@media(max-width:650px){.sidebar{padding-top:calc(16px + env(safe-area-inset-top,0px));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}}
+
+@media(min-width:871px){.sidebar{padding-top:calc(38px + env(safe-area-inset-top,0px))}.topbar{padding-top:env(safe-area-inset-top,0px);height:calc(80px + env(safe-area-inset-top,0px))}}

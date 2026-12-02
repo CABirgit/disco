@@ -10,7 +10,7 @@
   const number = value => Math.max(0, Number(value) || 0);
   let owner = '', epoch = 0, revision = 0, data = null, error = '', loading = false;
   let inFlight = null, mutation = false, wantedRefresh = false, wantedAuto = false;
-  let baseline = null, autoPending = false, autoCardId = '', autoTimer = 0, filter = 'all', dialogCard = null, returnFocus = null;
+  let baseline = null, autoPending = false, autoCardId = '', autoTimer = 0, filter = 'all', visibility = 'visible', dialogCard = null, returnFocus = null;
   let section, dialog, oldPanel, returnCardId = '';
 
   function storageKey(kind, id = owner) { return 'disco:collection:' + kind + ':' + id; }
@@ -24,12 +24,14 @@
     if (c.revealedAt) {
       if (typeof raw.figureId === 'string') c.figureId = raw.figureId;
       if (RARITIES.some(r => r.id === raw.rarity)) c.rarity = raw.rarity;
+      c.hidden = raw.hidden === true;
     }
     return c;
   }
   function clean(raw) {
     return {cards:(Array.isArray(raw?.cards) ? raw.cards : []).map(card).filter(Boolean),pendingDraws:number(raw?.pendingDraws),
-      progress:{todayReviewed:number(raw?.progress?.todayReviewed),perDraw:Math.max(1,number(raw?.progress?.perDraw) || 25),untilNext:number(raw?.progress?.untilNext),winsPerDraw:Math.max(1,number(raw?.progress?.winsPerDraw)||3),quizWinsTowardNext:number(raw?.progress?.quizWinsTowardNext)},
+      progress:{todayReviewed:number(raw?.progress?.todayReviewed),perDraw:Math.max(1,number(raw?.progress?.perDraw) || 20),untilNext:number(raw?.progress?.untilNext),winsPerDraw:Math.max(1,number(raw?.progress?.winsPerDraw)||3),quizWinsTowardNext:number(raw?.progress?.quizWinsTowardNext)},
+      collector:raw?.collector || null,
       activeCardId:typeof raw?.activeCardId === 'string' ? raw.activeCardId : null,rarities:RARITIES.map(r => ({...r}))};
   }
   function entitlement(s) { return s.pendingDraws + s.cards.filter(c => c.source !== 'legacy').length; }
@@ -57,7 +59,7 @@
   function clearState() {
     epoch++; revision++; clearTimeout(autoTimer); autoTimer = 0;
     owner = ''; data = null; error = ''; loading = false; inFlight = null; mutation = false;
-    wantedRefresh = wantedAuto = autoPending = false; autoCardId = ''; baseline = null; filter = 'all'; dialogCard = null;
+    wantedRefresh = wantedAuto = autoPending = false; autoCardId = ''; baseline = null; filter = 'all'; visibility = 'visible'; dialogCard = null;
     if (dialog?.open) dialog.close();
     if (dialog) { dialog.replaceChildren(); dialog.remove(); dialog = null; }
     returnFocus = null; returnCardId = '';
@@ -71,12 +73,11 @@
   }
   function mount() {
     if (section?.isConnected) return true;
-    const content = document.querySelector('#club-view .club-content'); if (!content) return false;
+    const content = $('cards-content'); if (!content) return false;
     section = el('section','panel dc-collection'); section.id = 'disco-collection';
     section.setAttribute('aria-labelledby','dc-title');
     oldPanel = $('collection-grid')?.closest('section');
-    if (oldPanel && oldPanel.parentNode === content) { oldPanel.hidden = true; content.insertBefore(section,oldPanel); }
-    else content.prepend(section);
+    if(oldPanel)oldPanel.hidden=true;content.append(section);
     return true;
   }
   function name(c) { return window.DiscoClub?.FIGURES?.find(f => f.id === c.figureId)?.name || 'Sammelfigur'; }
@@ -97,10 +98,11 @@
     return wrap;
   }
   function openFigure(c) {
+    if(c.revealedAt&&window.DiscoBattles){window.DiscoBattles.showCard(c);return;}
     if (c.revealedAt && window.DiscoClub?.RELEASED_FIGURES?.has(c.figureId))
       window.DiscoAvatarArt?.open({...window.DiscoClub.defaultAvatar(),figure:c.figureId},name(c),{cardRarity:c.rarity||'bronze'});
   }
-  function makeCard(c, copies = 1) {
+  function makeCard(c, copies = 1, cards = [c]) {
     const tile = el('article','dc-tile ' + (c.revealedAt ? 'dc-rarity-' + (c.rarity || 'bronze') : 'dc-sealed'));
     const b = button(c.revealedAt ? name(c) + ' ganz ansehen' : 'Verdeckte Karte aufdecken',e => {
       e.stopPropagation(); if (c.revealedAt) openFigure(c); else openCard(c);
@@ -119,6 +121,8 @@
       const active = data?.activeCardId === c.id;
       const equipButton = button(active ? 'Deine Profilkarte' : 'Als Profilkarte',() => equip(c),'dc-equip');
       equipButton.disabled = active || mutation; tile.append(equipButton);
+      const hideButton = button(c.hidden ? 'Wieder einblenden' : 'Ausblenden',() => mutate('/api/me/collection/visibility',{cardIds:cards.map(c=>c.id),hidden:!c.hidden}),'dc-equip');
+      hideButton.disabled = mutation; tile.append(hideButton);
       if (c.source === 'legacy') tile.append(el('small','dc-source','Aus deiner Goldsammlung'));
     }
     return tile;
@@ -131,11 +135,17 @@
     const heading = el('div','dc-heading'); heading.append(el('div','',''));
     heading.firstChild.append(el('p','dc-kicker','DEINE SAMMLUNG'),el('h2','','Sammelkarten')); heading.lastChild.lastChild.id='dc-title';
     const refreshButton = button('Aktualisieren',() => refresh()); refreshButton.disabled = loading || mutation; heading.append(refreshButton); section.append(heading);
-    const intro = el('p','dc-intro','Für je '+(data?.progress?.perDraw||50)+' bearbeitete Lernkarten oder Übungen erhältst du eine Sammelkarte. Dieselbe Aufgabe zählt pro Tag einmal; dein Fortschritt zählt über mehrere Tage weiter. Je '+(data?.progress?.winsPerDraw||3)+' Quizsiege bringen eine weitere Karte. Alle Seltenheiten sind von Beginn an möglich.'); section.append(intro);
+    const intro = el('p','dc-intro','Eine Karte je '+(data?.progress?.perDraw||20)+' bearbeitete Aufgaben; je '+(data?.progress?.winsPerDraw||3)+' Quizsiege eine weitere. Dieselbe Aufgabe zählt pro Tag einmal. Deine Beats bleiben erhalten.'); section.append(intro);
     if (data) {
       const p = data.progress, progress = el('div','dc-progress');
       progress.append(el('span','',p.todayReviewed + ' heute bearbeitet'),el('strong','',p.untilNext ? 'Noch ' + p.untilNext + ' bis zur nächsten Karte' : 'Nächste Karte bereit'));
       const meter = el('progress'); meter.max=p.perDraw; meter.value=p.untilNext ? Math.max(0,p.perDraw-p.untilNext) : p.perDraw; meter.setAttribute('aria-label','Fortschritt zur nächsten Sammelkarte'); progress.append(meter); section.append(progress);
+      if(data.collector){
+        const c=data.collector,box=el('details','dc-collector'),summary=el('summary','',c.complete?'Gold-Ziel erreicht: nur noch Gold, Holo und Mythisch':c.premiumFigures+' von '+c.totalFigures+' Figuren mindestens in Gold gesammelt');box.append(summary);
+        box.append(el('p','',c.complete?'Gold, Holo und Mythisch haben ab jetzt die gleiche Chance. Duplikate sind unbegrenzt möglich.':'Zuerst sammelst du jede Figur mindestens in Gold, Holo oder Mythisch. Bis dahin bekommst du bei neuen Ziehungen keine doppelte Kombination aus Figur und Seltenheit. Bereits gesammelte Figuren zählen auch nach einem Tausch weiter.'));
+        box.append(el('p','dc-odds','Chance für die nächste Karte: '+(c.odds||[]).filter(r=>r.percent>0).map(r=>r.name+' '+r.percent.toLocaleString('de-AT',{maximumFractionDigits:1})+' %').join(' · ')));
+        if(!c.complete)box.append(el('p','field-help','Zu Beginn: Bronze 55 %, Silber 28 %, Gold 12 %, Holo 4 %, Mythisch 1 %. Sind niedrigere Stufen vollständig, steigen die Chancen der verbleibenden Stufen.'));section.append(box);
+      }
       const pending = data.cards.filter(c => !c.revealedAt);
       if (data.pendingDraws || pending.length || readStorage(storageKey('request'))) {
         const claim = el('div','dc-claim');
@@ -145,14 +155,18 @@
       const tools = el('div','dc-tools'),label=el('label','','Seltenheit'),select=el('select'); select.id='dc-rarity-filter';label.htmlFor=select.id;
       for (const r of [{id:'all',name:'Alle'},...RARITIES]) { const o=el('option','',r.name);o.value=r.id;select.append(o); } select.value=filter;
       select.onchange=()=>{filter=select.value;render();$('dc-rarity-filter')?.focus();};tools.append(label,select,el('span','dc-total',data.cards.length+' Karten'));section.append(tools);
+      const showLabel=el('label','','Ansicht'),show=el('select');show.id='dc-visibility-filter';showLabel.htmlFor=show.id;
+      for(const[value,text]of[['visible','Sichtbare Karten'],['hidden','Ausgeblendete Karten'],['all','Alle Karten']]){const o=el('option','',text);o.value=value;show.append(o);}show.value=visibility;show.onchange=()=>{visibility=show.value;render();$('dc-visibility-filter')?.focus();};tools.append(showLabel,show);
+      section.append(el('p','field-help','Doppelte Karten erscheinen zusammen mit ihrer Anzahl. Ausgeblendete Karten sind auch für Freundinnen und Freunde verborgen.'));
       const grid=el('div','dc-grid');
       const groups=new Map(); for (const c of data.cards) {
         if (filter !== 'all' && (!c.revealedAt || c.rarity !== filter)) continue;
-        const key=c.revealedAt ? c.figureId+':'+c.rarity : c.id;
+        if(visibility==='visible'&&c.hidden || visibility==='hidden'&&!c.hidden)continue;
+        const key=c.revealedAt ? c.figureId+':'+c.rarity+':'+!!c.hidden : c.id;
         if (!groups.has(key)) groups.set(key,[]); groups.get(key).push(c);
       }
-      for (const list of groups.values()) grid.append(makeCard(list.find(c=>c.id===data.activeCardId)||list[0],list.length));
-      if (!groups.size) grid.append(el('p','dc-empty',filter==='all' ? 'Deine Sammlung beginnt mit deiner ersten Karte.' : 'Du hast noch keine Karte dieser Seltenheit.'));
+      for (const list of groups.values()) grid.append(makeCard(list.find(c=>c.id===data.activeCardId)||list[0],list.length,list));
+      if (!groups.size) grid.append(el('p','dc-empty',!data.cards.length ? 'Deine Sammlung beginnt mit deiner ersten Karte.' : 'In dieser Ansicht sind keine Karten vorhanden.'));
       section.append(grid);
     }
     const status=el('p','dc-status',error || (loading && !data ? 'Sammlung wird geladen …' : '')); status.setAttribute('role','status'); section.append(status);
@@ -257,11 +271,11 @@
       const c=data?.cards.find(c=>!c.revealedAt && c.source!=='legacy');if(c){autoPending=false;openCard(c);}else autoPending=false;
     },600);
   }
-  window.DiscoCollection={refresh,snapshot(){account();return clone(data);},render(){account();render();},reset};
+  window.DiscoCollection={refresh,cardArt:art,cardName:name,rarityName:rarity,snapshot(){account();return clone(data);},render(){account();render();},reset};
   window.addEventListener('disco:login',()=>{account();refresh();});
   window.addEventListener('disco:logout',reset);
   window.addEventListener('disco:server-state',()=>{if(account())refresh({autoReveal:true});});
-  window.addEventListener('disco:view',e=>{account();if(e.detail==='club')refresh();scheduleAuto();});
+  window.addEventListener('disco:view',e=>{account();if(e.detail==='cards')refresh();scheduleAuto();});
   document.addEventListener('focusout',scheduleAuto);document.addEventListener('visibilitychange',()=>{if(!document.hidden)scheduleAuto();});
   const start=()=>{mount();account();if(owner)refresh();};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();

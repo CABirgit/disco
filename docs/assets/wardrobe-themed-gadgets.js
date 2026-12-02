@@ -16,6 +16,7 @@ function symbol(m,prefix,metal='#d6ac54',accent='#398c91'){
  else if(m==='shield')body='<path d="M0-29L25-19V3Q22 21 0 32Q-22 21-25 3V-19Z" fill="'+accent+'"/><path d="M0-19L16-13V3Q12 17 0 23Q-12 17-16 3V-13Z"/><path d="M0-15V21M-12 1H12"/>';
  else if(m==='lyre')body='<path d="M-24-27Q-10-26-16-10L-12 18Q0 31 12 18L16-10Q10-26 24-27" fill="none" stroke-width="6"/><path d="M-18-14H18M-10-11V18M-3-11V22M4-11V22M11-11V17"/>';
  else if(m==='anchor')body='<circle cy="-23" r="7"/><path d="M0-15V28M-14-6H14M-26 7Q-26 27 0 29Q26 27 26 7M-32 11L-26 2L-18 11M32 11L26 2L18 11"/>';
+ else if(m==='weave')body='<path d="M-25-24H25V27H-25Z" fill="'+accent+'"/><path d="M-17-20V23M-8-20V23M1-20V23M10-20V23M19-20V23M-21-13H22M-21-3H22M-21 7H22M-21 17H22" stroke="'+metal+'" stroke-width="2"/>';
  else if(m==='gear')body='<path d="M-7-28H7L10-21L18-18L26-20L32-9L26-2V7L30 13L23 24L15 22L8 27L6 34H-7L-10 27L-18 23L-26 25L-32 13L-26 7V-2L-31-9L-24-21L-16-19L-10-22Z" fill="'+accent+'"/><circle cy="3" r="12" fill="'+metal+'"/><circle cy="3" r="4" fill="'+accent+'"/>';
  else if(m==='feather')body='<path d="M-21 27Q-27-13 17-31Q34-2 2 17Z" fill="'+accent+'"/><path d="M-25 33L17-26M-15 13L0 12M-9 2L10 0M-6 7L-9-7M2-3L0-17"/>';
  else body='<path d="M0-27L8-8L28-6L12 8L17 28L0 17L-17 28L-12 8L-28-6L-8-8Z" fill="'+accent+'"/>';
