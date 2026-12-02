@@ -23,6 +23,8 @@ function symbol(m,prefix,metal='#d6ac54',accent='#398c91'){
  return `<defs><linearGradient id="${g}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${light}"/><stop offset=".45" stop-color="${metal}"/><stop offset="1" stop-color="#94713a"/></linearGradient></defs><g stroke="${dark}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" fill="url(#${g})">${body}</g>`;
 }
 function frameSize(f,eye,index,spacing){const custom=f.pose.frameSizes?.[index];if(custom)return custom;const w=Math.min(Math.max(eye[2]*1.85,eye[3]*1.6),spacing?spacing*.4:Infinity);return[w,Math.min(Math.max(eye[3]*1.35,eye[2]*1.3),w*.9)];}
+function headphoneFit(f){const eyes=f.pose.gadgetEyes||f.pose.eyes||[];if(!eyes.length)return null;const l=eyes[0],r=eyes[1]||l,angle=Math.atan2(r[1]-l[1],r[0]-l[0])*180/Math.PI,cfg=f.pose.accessories||{},cx=(l[0]+r[0])/2+(cfg.offsetX||0),cy=(l[1]+r[1])/2+(cfg.offsetY||0),width=cfg.width||Math.max(180,r[0]-l[0]+160),rise=cfg.rise||170,cup=cfg.cup||23,x1=cfg.leftX??cx-width/2,x2=cfg.rightX??cx+width/2,y1=cfg.leftY??cy+(cfg.leftDy??4),y2=cfg.rightY??cy+(cfg.rightDy??-8),top=cfg.top??cy-rise,span=x2-x1,knots=cfg.bandKnots||[[x1,y1-cup*.4],[x1+span*.1,top+(cy-top)*.22],[(x1+x2)/2,top],[x2-span*.1,top+(cy-top)*.22],[x2,y2-cup*.4]];
+ const cups=[[x1,y1,-1],[x2,y2,1]].map(([x,y,side],n)=>{const far=cfg.behind===(side<0?'left':'right'),c=cfg.cupSizes?.[n]??cup*(far?.86:1.16);return{x,y,side,far,c,rx:c*.94,ry:c*1.28,angle:angle*.25+side*7};});return{cfg,cx,cy,cup,x1,x2,y1,y2,top,knots,angle,cups};}
 function palette(id){return item(id)?.palette;}
 function ornaments(f,id,prefix){const i=item(id);if(!eligible(i,f))return {back:'',front:''};let back='',front='';const p=i.palette;
  if(i.slot==='glasses'){
@@ -30,9 +32,11 @@ function ornaments(f,id,prefix){const i=item(id);if(!eligible(i,f))return {back:
   const spacing=eyes.length>1?Math.hypot(eyes[1][0]-eyes[0][0],eyes[1][1]-eyes[0][1]):null,angle=eyes.length>1?Math.atan2(eyes[1][1]-eyes[0][1],eyes[1][0]-eyes[0][0])*.28:0;
   for(const [n,e]of eyes.slice(0,2).entries()){const side=n===0?-1:1,[w,h]=frameSize(f,e,n,spacing),dx=side*w*.95,dy=-h*.18,x=e[0]+dx*Math.cos(angle)-dy*Math.sin(angle),y=e[1]+dx*Math.sin(angle)+dy*Math.cos(angle);front+=`<g transform="translate(${x} ${y}) scale(.14)">${symbol(i.motif,prefix+'-'+n,p.metal,p.accent)}</g>`;}
  }else if(i.slot==='headphones'){
-  const c=f.pose.accessories;if(!c)return{back,front};
-  for(const [n,x,y,side]of[[0,c.leftX,c.leftY,-1],[1,c.rightX,c.rightY,1]]){const s=(c.cup||14)/42;const mark=`<g transform="translate(${x+side*2} ${y}) scale(${s})">${symbol(i.motif,prefix+'-'+n,p.metal,p.accent)}</g>`;if(c.behind===(side===1?'right':'left'))back+=mark;else front+=mark;}
-  if(i.motif==='cat')for(const [n,x]of[[0,c.leftX+13],[1,c.rightX-13]])back+=`<path d="M${x-10} ${c.top+16}q-5-30 4-35l15 28" fill="${p.accent}" stroke="#574838" stroke-width="3"/>`;
+  const fit=headphoneFit(f);if(!fit)return{back,front};
+  for(const [n,c]of fit.cups.entries()){const mark=`<g transform="translate(${c.x} ${c.y}) rotate(${c.angle}) scale(${c.c/49})">${symbol(i.motif,prefix+'-'+n,p.metal,p.accent)}</g>`;if(c.far)back+=mark;else front+=mark;}
+  // Decorative cat ears attach to actual band points, including custom curves.
+  if(i.motif==='cat')for(const [x,y]of[fit.knots[1],fit.knots[fit.knots.length-2]])back+=`<path d="M${x-10} ${y+4}q-5-21 4-29l15 27Z" fill="${p.accent}" stroke="#574838" stroke-width="3"/>`;
+
  }
  return{back,front};}
 function neckwear(f,id,prefix){const i=item(id),n=f.pose.neckwear;if(!eligible(i,f)||!n)return'';const p=i.palette,x=n.x,y=n.y,cy=y+n.drop,r=n.radius||22,left=n.left||[x-n.width/2,y],right=n.right||[x+n.width/2,y];
@@ -48,4 +52,4 @@ function headwear(f,i,prefix){if(!eligible(i,f))return'';const h=f.pose.headwear
 }
 
 function thumb(i,prefix){return `<svg viewBox="0 0 160 120" aria-hidden="true"><g transform="translate(80 60) scale(1.05)">${symbol(i.motif,prefix,i.palette.metal,i.palette.accent)}</g></svg>`;}
-return{register,item,eligible,palette,frameSize,ornaments,neckwear,headwear,thumb};});
+return{register,item,eligible,palette,frameSize,headphoneFit,ornaments,neckwear,headwear,thumb};});
