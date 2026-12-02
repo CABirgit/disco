@@ -110,10 +110,9 @@
     if (c.revealedAt && window.DiscoClub?.RELEASED_FIGURES?.has(c.figureId))
       window.DiscoAvatarArt?.open({...window.DiscoClub.defaultAvatar(),figure:c.figureId},name(c),{cardRarity:c.rarity||'bronze'});
   }
-  function makeCard(c, copies = 1, cards = [c]) {
-    const tile = el('article','dc-tile ' + (c.revealedAt ? 'dc-rarity-' + (c.rarity || 'bronze') : 'dc-sealed'));
+  function cardButton(c, onOpen) {
     const b = button(c.revealedAt ? name(c) + ' ganz ansehen' : 'Verdeckte Karte aufdecken',e => {
-      e.stopPropagation(); if (c.revealedAt) openFigure(c); else openCard(c);
+      e.stopPropagation(); onOpen();
     },'dc-card-button');
     b.setAttribute('aria-label',b.textContent);b.textContent='';
     b.disabled=mutation&&!c.revealedAt;
@@ -124,7 +123,11 @@
     } else {
       b.append(el('span','dc-seal','d'),el('strong','dc-card-name','Verdeckte Karte'),el('span','dc-card-hint','Antippen zum Aufdecken'));
     }
-    tile.append(b);
+    return b;
+  }
+  function makeCard(c, copies = 1, cards = [c]) {
+    const tile = el('article','dc-tile ' + (c.revealedAt ? 'dc-rarity-' + (c.rarity || 'bronze') : 'dc-sealed'));
+    tile.append(cardButton(c,()=>c.revealedAt?openFigure(c):openCard(c)));
     if (copies > 1) tile.append(el('span','dc-copies','×' + copies));
     if (c.revealedAt) {
       const active = data?.activeCardId === c.id;
@@ -150,10 +153,12 @@
       progress.append(el('span','',p.todayReviewed + ' heute bearbeitet'),el('strong','',p.untilNext ? 'Noch ' + p.untilNext + ' bis zur nächsten Karte' : 'Nächste Karte bereit'));
       const meter = el('progress'); meter.max=p.perDraw; meter.value=p.untilNext ? Math.max(0,p.perDraw-p.untilNext) : p.perDraw; meter.setAttribute('aria-label','Fortschritt zur nächsten Sammelkarte'); progress.append(meter); section.append(progress);
       if(data.collector){
-        const c=data.collector,box=el('details','dc-collector'),summary=el('summary','',c.complete?'Gold-Ziel erreicht: nur noch Gold, Holo und Mythisch':c.premiumFigures+' von '+c.totalFigures+' Figuren mindestens in Gold gesammelt');box.append(summary);
-        box.append(el('p','',c.complete?'Gold, Holo und Mythisch haben ab jetzt die gleiche Chance. Duplikate sind unbegrenzt möglich.':'Zuerst sammelst du jede Figur mindestens in Gold, Holo oder Mythisch. Bis dahin bekommst du bei neuen Ziehungen keine doppelte Kombination aus Figur und Seltenheit. Bereits gesammelte Figuren zählen auch nach einem Tausch weiter.'));
-        box.append(el('p','dc-odds','Chance für die nächste Karte: '+(c.odds||[]).filter(r=>r.percent>0).map(r=>r.name+' '+r.percent.toLocaleString('de-AT',{maximumFractionDigits:1})+' %').join(' · ')));
-        if(!c.complete)box.append(el('p','field-help','Zu Beginn: Bronze 55 %, Silber 28 %, Gold 12 %, Holo 4 %, Mythisch 1 %. Sind niedrigere Stufen vollständig, steigen die Chancen der verbleibenden Stufen.'));section.append(box);
+        const odds=el('div','dc-odds');odds.setAttribute('aria-label','Seltenheiten und Chancen');
+        for(const r of data.collector.odds||[]){
+          if(r.percent<=0)continue;
+          odds.append(el('span','',r.name+' '+r.percent.toLocaleString('de-AT',{maximumFractionDigits:1})+' %'));
+        }
+        if(odds.childElementCount)section.append(odds);
       }
       const pending = data.cards.filter(c => !c.revealedAt);
       if (data.pendingDraws || pending.length || readStorage(storageKey('request')) || readStorage(storageKey('open-all'))) {
@@ -264,7 +269,7 @@
     const currentDialog=dialog;
     currentDialog.addEventListener('close',()=>{
       if(dialog!==currentDialog)return;
-      dialogCard=null;bulkSummary=null;currentDialog.replaceChildren();
+      dialogCard=null;bulkSummary=null;currentDialog.classList.remove('dc-bulk-dialog');currentDialog.replaceChildren();
       const replacement=[...(section?.querySelectorAll('[data-card-id]')||[])].find(n=>n.dataset.cardId===returnCardId);
       if(returnFocus?.isConnected)returnFocus.focus();else if(replacement)replacement.focus();else section?.querySelector('button:not(:disabled)')?.focus();
       returnFocus=null;returnCardId='';
@@ -279,6 +284,7 @@
   function renderDialog(message = '') {
     if(bulkSummary&&dialog){renderBulkSummary(message);return;}
     if(!dialogCard || !dialog)return;
+    dialog.classList.remove('dc-bulk-dialog');
     const hadFocus=dialog.contains(document.activeElement);
     const c=dialogCard;dialog.replaceChildren();
     const top=el('div','dc-dialog-top');const title=el('h2','',c.revealedAt ? 'Deine neue Sammelkarte' : 'Eine Karte für dich');title.id='dc-dialog-title';
@@ -306,14 +312,18 @@
     if(dialog.open&&(hadFocus||document.activeElement===document.body))dialog.querySelector('.dc-reveal-button:not(:disabled),.dc-dialog-actions .primary:not(:disabled),.dc-dialog-close')?.focus();
   }
   function renderBulkSummary(message='') {
-    const hadFocus=dialog.contains(document.activeElement),summary=bulkSummary;dialog.replaceChildren();
+    const hadFocus=dialog.contains(document.activeElement),summary=bulkSummary;dialog.classList.add('dc-bulk-dialog');dialog.replaceChildren();
     const top=el('div','dc-dialog-top'),title=el('h2','',mutation?'Karten werden aufgedeckt …':summary.complete?'Deine aufgedeckten Karten':'Karten öffnen');title.id='dc-dialog-title';top.append(title,button('Schließen',()=>dialog.close(),'dc-dialog-close'));dialog.append(top);
     const cards=summary.ids.map(id=>data?.cards.find(c=>c.id===id&&c.revealedAt)).filter(Boolean);
     dialog.append(el('p','dc-dialog-copy',cards.length+(cards.length===1?' Karte aufgedeckt.':' Karten aufgedeckt.')+(summary.remaining?' Noch '+summary.remaining+' übrig.':'')));
     const counts=RARITIES.slice().reverse().map(r=>{const n=cards.filter(c=>c.rarity===r.id).length;return n?n+' '+r.name:'';}).filter(Boolean);
     if(counts.length)dialog.append(el('p','dc-bulk-counts',counts.join(' · ')));
-    const groups=new Map();for(const c of cards){const key=c.figureId+':'+c.rarity;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(c);}
-    const list=el('div','dc-bulk-results');for(const group of [...groups.values()].sort((a,b)=>compareCards(a[0],b[0]))){const c=group[0],b=button(name(c)+' · '+rarity(c)+(group.length>1?' ×'+group.length:''),()=>{dialog.close();openFigure(c);},'dc-bulk-card dc-rarity-'+c.rarity);list.append(b);}dialog.append(list);
+    const list=el('div','dc-bulk-results');
+    for(const c of cards.slice().sort(compareCards)){
+      const tile=el('article','dc-tile dc-bulk-card dc-rarity-'+c.rarity);
+      tile.append(cardButton(c,()=>{dialog.close();openFigure(c);}));list.append(tile);
+    }
+    dialog.append(list);
     const status=el('p','dc-dialog-status',message||error);status.setAttribute('role','status');dialog.append(status);
     const actions=el('div','dc-dialog-actions');if(!mutation&&!summary.complete){actions.append(button('Öffnen fortsetzen',openAll,'button primary'));}actions.append(button('Weiterlernen',()=>dialog.close(),'button secondary'));dialog.append(actions);
     if(dialog.open&&(hadFocus||document.activeElement===document.body))dialog.querySelector('.dc-dialog-actions .primary,.dc-dialog-close')?.focus();
