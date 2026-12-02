@@ -67,7 +67,7 @@ function accessoryGraphics(f,id,prefix){
  const eyes=(id.startsWith('glasses-')&&f.pose.frameEyes)||f.pose.gadgetEyes||f.pose.eyes||[];if(!eyes.length)return{back:'',front:''};
  const pairs=f.pose.framePairs||f.pose.pairs||[eyes.length>1?[0,1]:[0]],main=eyes.slice(0,2),[l,r]=[main[0],main[1]||main[0]],angle=Math.atan2(r[1]-l[1],r[0]-l[0])*180/Math.PI;
  if(id.startsWith('glasses-')){
-  const size=(e,spacing)=>{const custom=f.pose.frameSizes?.[eyes.indexOf(e)];if(custom)return custom;const w=Math.min(Math.max(e[2]*1.85,e[3]*1.6),spacing?spacing*.4:Infinity);return[w,Math.min(Math.max(e[3]*1.35,e[2]*1.3),w*.9)];};
+  const size=(e,spacing)=>TG.frameSize(f,e,eyes.indexOf(e),spacing);
   const silver=id==='glasses-silver',a=f.gadgetPalette?.metal||(silver?'#b7c5ce':'#bc9156'),b=f.gadgetPalette?.dark||(silver?'#6a7e8d':'#7e5b3b'),c=f.gadgetPalette?.light||(silver?'#edf3f4':'#e9d3a7'),gid=prefix+'-rim',lens=prefix+'-lens',sw=f.pose.frameStroke||(f.pose.human?2.7:3.4);
   let body=`<defs><linearGradient id="${gid}" x1="0" y1="0" x2=".2" y2="1"><stop stop-color="${c}"/><stop offset=".45" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient><linearGradient id="${lens}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#d6e9eb" stop-opacity=".08"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#a5c4cc" stop-opacity=".05"/></linearGradient></defs>`;
   const stroke=d=>`<path d="${d}" fill="none" stroke="${b}" stroke-width="${sw+1.6}" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="url(#${gid})" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/>`;
