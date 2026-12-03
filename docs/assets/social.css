@@ -5,3 +5,8 @@
 @media(max-width:650px){.social-role{margin-left:88px}.social-filters{gap:6px}.social-filters .button{padding:8px 11px}.social-toolbar{gap:8px}}
 
 .social-toolbar input{padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--paper);color:var(--ink);min-height:44px}
+
+.social-dialog{max-width:700px}.social-dialog>.social-modal-top+div>.social-avatar{width:128px}.social-dialog .dc-grid{grid-template-columns:repeat(auto-fill,minmax(145px,1fr))}.social-dialog .dc-card-art{width:100%;object-fit:contain}
+@media(max-width:650px){.social-dialog>.social-modal-top+div>.social-avatar{width:100px}}
+
+.social-card .dc-card-art{max-height:none}

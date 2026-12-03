@@ -2,7 +2,7 @@
 (()=>{'use strict';
 const RELEASE='2026-12-03',TITLE='Neu bei Disco',KEY='disco:whats-new:';
 const notes=[
- ['Freunde finden und Karten tauschen','Suche Lernende und Lehrkräfte unter „Profile & Freunde“. Nach einer bestätigten Freundschaft seht ihr eure sichtbaren Karten und könnt einen Tausch anbieten. Dafür braucht ihr keine Beats.','Freunde finden','social'],
+ ['Freunde finden und Karten tauschen','Suche Lernende und Lehrkräfte unter „Profile & Freunde“. Mit „Karten ansehen“ siehst du die sichtbaren Karten eines Profils. Zum Tauschen braucht ihr eine bestätigte Freundschaft. Dafür werden keine Beats verwendet.','Freunde finden','social'],
  ['Karten übersichtlich sammeln','Öffne Karten einzeln oder alle auf einmal. Sortiere nach Seltenheit oder Datum und blende Karten aus, die du gerade nicht zeigen möchtest.','Meine Karten','cards'],
  ['Dein Deck und Mythen-Duelle','Tippe Bildkarten für dein Deck an und entferne sie mit dem X. Spiele gegen bestätigte Freunde oder den Computer und lerne dabei die Geschichten und Fähigkeiten der Figuren kennen.','Deck zusammenstellen','deck'],
  ['Stammformen und Wiederholen','Unter Grammatik kannst du Stammformen selbst eingeben und prüfen. Die Lernzähler für fällige und schwierige Karten starten direkt die passende Wiederholungsrunde.','Stammformen üben','stem-forms'],
