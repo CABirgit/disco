@@ -20,6 +20,7 @@
   }
   function openPage(page){
     D.close();
+    if(page.action==='welcome-tour'&&window.DiscoWelcomeTour?.open){window.DiscoWelcomeTour.open();return;}
     if(page.action==='deck'&&window.DiscoBattles?.openDeck){window.DiscoBattles.openDeck();return;}
     APP.showView(page.view);
     if(page.action==='stem-forms')window.DiscoStemForms?.open();

@@ -33,7 +33,7 @@ function open(manual=false){
  dialog=dialog||makeDialog();dialogOwner=current();pending=false;dialog.showModal();document.getElementById('whats-new-title').focus();return true;
 }
 function schedule(){clearTimeout(timer);timer=setTimeout(()=>open(false),150);}
-function account(){const id=current();if(id!==owner){closingForAccount=true;if(dialog?.open)dialog.close();closingForAccount=false;dialogOwner='';owner=id;}pending=!!id&&!seen(id);if(pending)schedule();}
+function account(){const id=current();if(id!==owner){closingForAccount=true;if(dialog?.open)dialog.close();closingForAccount=false;dialogOwner='';owner=id;}if(id&&window.DiscoCloud?.user?.needsWelcomeTour===true){acknowledge(id);pending=false;}else pending=!!id&&!seen(id);if(pending)schedule();}
 document.addEventListener('click',e=>{if(e.target.closest('[data-whats-new]'))open(true);});
 document.addEventListener('close',()=>{if(pending)schedule();},true);
 window.addEventListener('disco:login',account);window.addEventListener('disco:logout',()=>{clearTimeout(timer);closingForAccount=true;dialog?.close();closingForAccount=false;dialogOwner='';owner='';pending=false;});
