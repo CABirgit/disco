@@ -175,8 +175,11 @@
     heading.append(make('p',format.id+' · '+format.title,'eyebrow'),title,make('p','Übung '+(queue.indexOf(id)+1)+' von '+queue.length+' in deiner Auswahl','field-help'),make('p',format.id==='2.4'?'Gliedere die Sätze des Interpretationstextes mit den drei Farben HS, GS und sK.':exercise.prompt,'intro'));if(exercise.wordLimit)heading.append(make('p','Höchstens '+exercise.wordLimit+' Wörter','field-help'));heading.append(guide(format));detail.append(heading);
     const layout=make('div',null,'it-task-layout'),sources=make('div',null,'it-sources'),text=payload?.text||textFor(exercise),comparison=payload?.comparisonTexts?.find(text=>text.id===exercise.comparisonTextId)||DATA.comparisonTexts?.find(text=>text.id===exercise.comparisonTextId);
     if(text)sources.append(textCard(text,'Interpretationstext'));if(comparison)sources.append(textCard(comparison,'Vergleichstext'));if(exercise.imageId)sources.append(imageCard(exercise.imageId));
+    if(format.id==='1.2'){
+      heading.append(make('p','Schreibe die Bedeutung jedes Bestandteils in Klammern direkt dazu. Nenne das Grundwort bei Verben im Infinitiv, bei Nomen und Adjektiven im Nominativ Singular. Ergänze danach die Bedeutung des ganzen Wortes im Text.','field-help'),make('p','Beispiel: importare = in- (hinein) + portare (tragen) → hineintragen. Personal- und Kasusendungen gehören zur Flexion.','field-help'),button('Alle Wortbildungen dieses Textes üben',()=>openWorkshop(exercise.textId,'1.2')));
+    }
     if(format.id==='2.4'){layout.append(sources);detail.append(layout);const nextId=queue[queue.indexOf(id)+1];window.DiscoITSyntax.render({exercise,text,container:layout,onGrade:grade=>record(exercise,grade),onRetry:()=>openExercise(id),onNext:()=>nextId?openExercise(nextId):returnToQueue(format.id),nextLabel:nextId?'Nächste Übung':'Weitere Übungen wählen'});detail.append(related(exercise.textId,id));title.focus({preventScroll:true});window.scrollTo({top:0,behavior:'instant'});return;}
-    const form=make('form',null,'panel it-answer-form');form.noValidate=true;const controls=[],saved=drafts.get(id)||{};
+    const form=make('form',null,'panel it-answer-form');if(format.id==='1.2')form.classList.add('it-word-formation');form.noValidate=true;const controls=[],saved=drafts.get(id)||{};
     for(const[fieldIndex,field]of exercise.fields.entries()){
       const box=make('fieldset',null,'it-answer-field');box.dataset.fieldId=field.id;box.append(make('legend',field.label));const inputs=[];
       if(['radio','checkboxes'].includes(field.type)){
@@ -187,8 +190,9 @@
           label.append(input,document.createTextNode(marker+option.label));box.append(label);inputs.push(input);
         }
       }else{
-        const input=make(field.type==='textarea'?'textarea':field.type==='select'?'select':'input');input.id=id+'-'+field.id;input.setAttribute('aria-label',field.label);
-        if(field.type==='textarea')input.rows=4;
+        const roomyWordField=format.id==='1.2'&&field.type==='text',input=make(field.type==='textarea'||roomyWordField?'textarea':field.type==='select'?'select':'input');input.id=id+'-'+field.id;input.setAttribute('aria-label',field.label);
+        if(field.type==='textarea'||roomyWordField)input.rows=roomyWordField?3:4;
+        if(roomyWordField)input.placeholder='Präfix/Suffix (Bedeutung) + Grundwort (Bedeutung) → Gesamtbedeutung';
         if(field.type==='select'){input.append(new Option('Bitte auswählen',''));for(const optionValue of field.options||[]){const option=typeof optionValue==='string'?{id:optionValue,label:optionValue}:optionValue;input.append(new Option(option.label,option.id));}}
         else{input.autocomplete='off';input.spellcheck=field.type==='textarea';}
         input.value=saved[field.id]??'';box.append(input);inputs.push(input);
