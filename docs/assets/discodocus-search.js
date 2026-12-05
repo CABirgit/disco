@@ -23,6 +23,8 @@
     if(page.action==='welcome-tour'&&window.DiscoWelcomeTour?.open){window.DiscoWelcomeTour.open();return;}
     if(page.action==='deck'&&window.DiscoBattles?.openDeck){window.DiscoBattles.openDeck();return;}
     APP.showView(page.view);
+    if(page.action==='constructions')window.DiscoIT?.openConstructions();
+    if(page.action==='exam')window.DiscoIT?.openRandom();
     if(page.action==='stem-forms')window.DiscoStemForms?.open();
   }
   async function index(){
