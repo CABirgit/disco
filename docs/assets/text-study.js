@@ -5,6 +5,10 @@
  const owner=()=>String(window.DiscoCloud?.user?.id||'');
  const blocked=id=>(window.DISCO_CONTENT_POLICY?.excludedTextIds||[]).includes(id);
  const blockedText=text=>[text?.id,text?.sourceTextId,text?.sourceId,text?.originalId].some(id=>id&&blocked(id));
+ const canonicalId=text=>String(text?.sourceTextId||text?.id||'');
+ const normalizeAnswer=value=>String(value||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[.,;:!?]/g,'').trim().replace(/\s+/g,' ');
+ const grammarCorrect=(exercise,value)=>exercise.type==='input'?(exercise.answers||[]).some(answer=>normalizeAnswer(answer)===normalizeAnswer(value)):exercise.type==='mark'&&(exercise.target||[]).length?((value.match(/[\p{L}\p{M}]+/gu)||[]).map(normalizeAnswer).sort().join('|')===(exercise.target||[]).flatMap(word=>String(word).match(/[\p{L}\p{M}]+/gu)||[]).map(normalizeAnswer).sort().join('|')):false;
+ const rewardMeta=exercise=>typeof exercise?.progressId==='string'&&exercise.progressId.startsWith('grammar:exam:')&&/^[a-f0-9]{16}$/.test(exercise.rewardKey||'')?{progressId:exercise.progressId,rewardKey:exercise.rewardKey,book:exercise.book||'Latein'}:null;
  const plain=value=>String(value||'').replace(/<[^>]*>/g,'').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&');
  let current=null;
  function withoutRewards(value){
@@ -53,8 +57,10 @@
   if(!uid){box.append(make('p','Melde dich an, um einen ganzen Text zu üben.','panel'));return box;}
   if(!source?.id||!itSource?.id||blockedText(source)||blockedText(itSource)){box.append(make('p','Dieser Text ist nicht verfügbar.','panel'));return box;}
   const text=prepareText(source),itText=itSource===source?text:prepareText(itSource),separate=itText.id!==text.id,available=formats.filter(f=>f?.id&&f.title),byId=new Map(available.map(f=>[f.id,f])),grammar=grammarExercises.filter(e=>e?.id&&['input','mark','translation'].includes(e.type)),grammarIds=grammar.map(e=>e.id);
+  const textId=canonicalId(source),itTextId=canonicalId(itSource),workshopMeta=new Map();
+  for(const format of available){const index=formats.findIndex(f=>f.id===format.id),rewardKey=typeof itSource.workshopKeys==='string'?itSource.workshopKeys.slice(index*16,(index+1)*16):'';if(index>=0&&/^[a-f0-9]{16}$/.test(rewardKey))workshopMeta.set(format.id,{progressId:'it:workshop:'+itTextId+':'+format.id,rewardKey});}
   const studyId=separate?text.id+'::'+itText.id:text.id,key='disco:text-study:v1:'+encodeURIComponent(uid)+':'+encodeURIComponent(studyId),widgets=new Map();
-  let state={version:1,translation:'',selected:[],active:'',tasks:{},grammar:{},grammarIds,completed:false},storageOK=true,disposed=false;
+  let state={version:1,translation:'',selected:[],active:'',tasks:{},grammar:{},grammarRatings:{},grammarIds,completed:false},storageOK=true,disposed=false,lastWorkshop='';
   try{
    const saved=JSON.parse(localStorage.getItem(key));
    if(saved?.version===1){
@@ -63,6 +69,7 @@
     state.active=state.selected.includes(saved.active)?saved.active:state.selected[0]||'';
     state.completed=saved.completed===true&&JSON.stringify(saved.grammarIds||[])===JSON.stringify(grammarIds);
     if(saved.grammar&&typeof saved.grammar==='object')for(const id of grammarIds)if(typeof saved.grammar[id]==='string')state.grammar[id]=saved.grammar[id].slice(0,20000);
+    if(saved.grammarRatings&&typeof saved.grammarRatings==='object')for(const id of grammarIds){const rating=saved.grammarRatings[id];if(rating&&['good','again'].includes(rating.grade)&&typeof rating.answer==='string')state.grammarRatings[id]={grade:rating.grade,answer:rating.answer.slice(0,20000)};}
     if(saved.tasks&&typeof saved.tasks==='object'&&!Array.isArray(saved.tasks))for(const id of byId.keys()){
      const draft=saved.tasks[id];if(!draft||typeof draft!=='object')continue;
      state.tasks[id]={status:['done','unsuitable'].includes(draft.status)?draft.status:'',note:typeof draft.note==='string'?draft.note.slice(0,4000):'',fields:{}};
@@ -72,6 +79,9 @@
   }catch{storageOK=false;}
   if(!allowFormatSelection){const selected=[...new Set(initialFormats.filter(id=>byId.has(id)))];if(JSON.stringify(selected)!==JSON.stringify(state.selected))state.completed=false;state.selected=selected;state.active=selected.includes(state.active)?state.active:selected[0]||'';}
   const valid=()=>!disposed&&owner()===uid&&!blockedText(text)&&!blockedText(itText);
+  function trackOpen(id){if(!valid())return;try{window.DiscoCloud?.trackOpen?.(id)?.catch?.(()=>{});}catch{}}
+  function review(meta){if(!valid()||!meta)return;window.Disco?.reviewActivity?.(meta,'good');}
+  for(const id of new Set([textId,itTextId]))trackOpen('it-text:'+id);
   const task=id=>Object.hasOwn(state.tasks,id)?state.tasks[id]:state.tasks[id]={status:'',note:'',fields:{}};
   const savedStatus=make('p',null,'field-help text-study-save');savedStatus.setAttribute('role','status');
   function save(){
@@ -139,16 +149,17 @@
   if(grammar.length)grammarArea.append(make('h3','Deine Grammatikaufgaben'));
   for(const [index,exercise]of grammar.entries()){
    const section=make('section',null,'panel text-study-grammar-task');section.append(make('h4','Aufgabe '+(index+1)+(exercise.topicTitle?' · '+exercise.topicTitle:'')),make('p',exercise.prompt));if(exercise.latin)section.append(make('p',exercise.latin,'latin'));
-   const label=make('label',exercise.type==='translation'?'Deine Übersetzung':exercise.type==='mark'?'Schreibe die passenden lateinischen Wörter ab.':'Deine Lösung'),input=make(exercise.type==='input'?'input':'textarea');if(input.tagName==='TEXTAREA')input.rows=exercise.type==='translation'?4:2;input.value=state.grammar[exercise.id]||'';input.setAttribute('aria-label','Grammatikaufgabe '+(index+1));input.autocomplete='off';input.oninput=()=>{if(!valid())return;state.grammar[exercise.id]=input.value;save();};label.append(input);const feedback=make('div',null,'text-study-grammar-feedback');section.append(label,feedback);grammarInputs.set(exercise.id,input);grammarFeedback.set(exercise.id,feedback);grammarArea.append(section);
+   const label=make('label',exercise.type==='translation'?'Deine Übersetzung':exercise.type==='mark'?'Schreibe die passenden lateinischen Wörter ab.':'Deine Lösung'),input=make(exercise.type==='input'?'input':'textarea');if(input.tagName==='TEXTAREA')input.rows=exercise.type==='translation'?4:2;input.value=state.grammar[exercise.id]||'';input.setAttribute('aria-label','Grammatikaufgabe '+(index+1));input.autocomplete='off';input.oninput=()=>{if(!valid())return;state.grammar[exercise.id]=input.value;delete state.grammarRatings[exercise.id];if(state.completed){state.completed=false;render();}save();};label.append(input);const feedback=make('div',null,'text-study-grammar-feedback');section.append(label,feedback);grammarInputs.set(exercise.id,input);grammarFeedback.set(exercise.id,feedback);grammarArea.append(section);
   }
-  box.append(grammarArea);
+  box.append(grammarArea);for(const topicId of new Set(grammar.map(exercise=>exercise.topicId).filter(id=>typeof id==='string'&&id)))trackOpen('grammar:'+topicId);
   const end=make('section',null,'panel text-study-end'),message=make('p',null,'field-help');message.setAttribute('role','status');
   const finish=button('Übung abschließen und vergleichen',()=>{
-   if(!valid())return;persistWidgets();
+   if(!valid()||state.completed)return;persistWidgets();
    if(!state.translation.trim()){message.textContent='Notiere zuerst deinen Übersetzungsversuch zum ganzen Text.';translation.focus();return;}
    const missingGrammar=grammar.find(e=>!String(state.grammar[e.id]||'').trim());if(missingGrammar){message.textContent='Bearbeite zuerst die ausgewählten Grammatikaufgaben.';grammarInputs.get(missingGrammar.id).focus();return;}
    const missing=state.selected.find(id=>!task(id).status||(task(id).status==='unsuitable'&&!task(id).note.trim()));
    if(missing){state.active=missing;render();message.textContent='Markiere die bearbeiteten Aufgaben. Wenn ein Format nicht zum Text passt, begründe das kurz.';assessmentSelect.focus();return;}
+   for(const exercise of grammar)if(grammarCorrect(exercise,String(state.grammar[exercise.id]||'')))review(rewardMeta(exercise));
    state.completed=true;message.textContent='Die Übung ist abgeschlossen. Vergleiche jetzt deine Übersetzung und öffne in den Aufgaben die jeweilige Prüfung.';render();save();
   },'button primary');
   const resume=button('Weiter üben, Lösungen wieder ausblenden',()=>{if(!valid())return;persistWidgets();for(const item of widgets.values())item.observer?.disconnect();widgets.clear();state.completed=false;message.textContent='Deine Entwürfe bleiben erhalten. Die Vergleichslösungen sind wieder ausgeblendet.';render();save();});
@@ -160,7 +171,9 @@
   }
   function getWidget(id){
    if(widgets.has(id))return widgets.get(id).node;
-   const node=window.DiscoITWorkshop.create({text:itText,format:byId.get(id),otherTexts:otherTexts.filter(t=>!blockedText(t)).map(withoutRewards),loadText:secondText,canCompare:()=>valid()&&state.completed,onGrade:()=>{}});
+   let node,graded=false;
+   const nodeValid=()=>valid()&&widgets.get(id)?.node===node&&state.selected.includes(id)&&state.active===id;
+   node=window.DiscoITWorkshop.create({text:itText,format:byId.get(id),otherTexts:otherTexts.filter(t=>!blockedText(t)).map(withoutRewards),loadText:secondText,canCompare:()=>nodeValid()&&state.completed,onGrade:grade=>{if(graded||grade!=='good'||!nodeValid()||!state.completed||task(id).status!=='done')return;const meta=workshopMeta.get(id);if(!meta)return;graded=true;review(meta);}});
    const item={node,observer:null};widgets.set(id,item);item.observer=restore(id,node);
    const changed=()=>{if(!valid())return;snapshot(id,node);save();};node.addEventListener('input',changed);node.addEventListener('change',changed);return node;
   }
@@ -168,10 +181,16 @@
    if(!valid())return;
    box.classList.toggle('text-study-complete',state.completed);count.textContent=state.selected.length+' von '+available.length+' Formaten ausgewählt';tabs.replaceChildren();workspace.replaceChildren();assessment.hidden=!state.active;taskArea.hidden=!allowFormatSelection&&!state.selected.length;
    for(const id of state.selected){const f=byId.get(id),b=button(f.id+' · '+f.title,()=>{if(!valid())return;persistWidgets();state.active=id;render();save();},'button secondary');b.setAttribute('aria-pressed',String(state.active===id));tabs.append(b);}
-   if(state.active){workspace.append(getWidget(state.active));const draft=task(state.active);assessmentSelect.value=draft.status;note.value=draft.note;}
-   else workspace.append(make('p','Wähle oben die IT-Formate, die du zu diesem Text bearbeiten möchtest.','panel field-help'));
+   if(state.active){workspace.append(getWidget(state.active));if(lastWorkshop!==state.active){lastWorkshop=state.active;trackOpen('it-workshop:'+itTextId+':'+state.active);}const draft=task(state.active);assessmentSelect.value=draft.status;note.value=draft.note;}
+   else{lastWorkshop='';workspace.append(make('p','Wähle oben die IT-Formate, die du zu diesem Text bearbeiten möchtest.','panel field-help'));}
    finish.hidden=state.completed;resume.hidden=!state.completed;comparison.replaceChildren();
-   for(const exercise of grammar){const feedback=grammarFeedback.get(exercise.id);feedback.replaceChildren();if(state.completed){const model=exercise.type==='translation'?exercise.model:exercise.type==='mark'?(exercise.target||[]).join(' '):(exercise.answers||[]).join(' / ');feedback.append(make('h4',exercise.type==='translation'?'Mögliche Übersetzung':'Vergleichslösung'),make('p',plain(model)),make('p',exercise.explanation,'field-help'));}}
+   for(const exercise of grammar){const feedback=grammarFeedback.get(exercise.id);feedback.replaceChildren();if(state.completed){const model=exercise.type==='translation'?exercise.model:exercise.type==='mark'?(exercise.target||[]).join(' '):(exercise.answers||[]).join(' / ');feedback.append(make('h4',exercise.type==='translation'?'Mögliche Übersetzung':'Vergleichslösung'),make('p',plain(model)),make('p',exercise.explanation,'field-help'));
+    if(exercise.type==='translation'){
+     const rating=state.grammarRatings[exercise.id],answer=String(state.grammar[exercise.id]||''),rated=rating?.answer===answer;
+     if(rated)feedback.append(make('p',rating.grade==='good'?'Nach deinem Vergleich als richtig eingeordnet.':'Zum Weiterüben vorgemerkt.','field-help'));
+     else{const actions=make('div',null,'rating-buttons'),rate=grade=>{if(!valid()||!state.completed||String(state.grammar[exercise.id]||'')!==answer||state.grammarRatings[exercise.id]?.answer===answer)return;state.grammarRatings[exercise.id]={grade,answer};if(grade==='good')review(rewardMeta(exercise));save();render();};actions.append(button('Noch üben',()=>rate('again'),'button again'),button('Übersetzung passt nach dem Vergleich',()=>rate('good'),'button good'));feedback.append(make('p','Vergleiche Personen, Handlung und Zeitverhältnis selbst. Sinngleiche Übersetzungen sind möglich.','field-help'),actions);}
+    }
+   }}
    if(state.completed){
     for(const [t,label]of separate?[[text,'Übersetzungstext: mögliche Übersetzung'],[itText,'IT-Text: mögliche Übersetzung']]:[[text,'Mögliche Übersetzung vergleichen']]){
      const details=make('details');details.append(make('summary',label));const sentences=t.analysisSentences.filter(s=>s.translation);

@@ -14,7 +14,7 @@
   function button(text,fn,cls='button secondary'){const b=el('button',cls,text);b.type='button';b.onclick=fn;return b;}
   function mount(){if(section?.isConnected)return true;const users=document.getElementById('teacher-users');if(!users)return false;section=el('section','panel tp-section');section.id='teacher-progress';section.setAttribute('aria-labelledby','tp-title');const parent=users.closest('section');parent?.parentNode.insertBefore(section,parent);return !!section.isConnected;}
   function date(value){if(value==null||value===0||value==='')return '—';const d=new Date(value);return Number.isNaN(d.getTime())?'—':new Intl.DateTimeFormat('de-AT',{dateStyle:'short',timeStyle:'short'}).format(d);}
-  function total(student,key){return (student.books||[]).reduce((sum,b)=>sum+count(b[key]),0)+count(student.reading?.[key])+count(student.grammar?.[key])+count(student.culture?.[key]);}
+  function total(student,key){return (student.books||[]).reduce((sum,b)=>sum+count(b[key]),0)+count(student.reading?.[key])+count(student.grammar?.[key])+count(student.culture?.[key])+count(student.games?.[key])+count(student.it?.[key]);}
   function displayName(s){return [s.firstName,s.lastName].filter(Boolean).join(' ').trim()||s.username||'Lernkonto';}
   function cell(tag,text,label){const n=el(tag,'',text);if(label)n.dataset.label=label;return n;}
   function metrics(source,includeKnown=false){
@@ -26,6 +26,15 @@
     const head=el('thead'),hr=el('tr');for(const label of ['Lektion','Gesamt','Bearbeitet','Zuletzt gewusst','Fällig','Noch üben']){const th=cell('th',label);th.scope='col';hr.append(th);}head.append(hr);table.append(head);
     const body=el('tbody');for(const lesson of book.lessons||[]){const row=el('tr');for(const [key,label]of [['lesson','Lektion'],['total','Gesamt'],['seen','Bearbeitet'],['known','Zuletzt gewusst'],['due','Fällig'],['difficult','Noch üben']])row.append(cell(key==='lesson'?'th':'td',String(count(lesson[key])),label));row.firstChild.scope='row';body.append(row);}table.append(body);return table;
   }
+  function openedContents(views){
+    const section=el('section','tp-opened');section.append(el('h3','','Geöffnete Inhalte'),el('p','tp-note','Aufrufe werden seit diesem Update erfasst. Offline-Aufrufe werden nach der nächsten Verbindung erfasst. Öffnen bedeutet nicht, dass der Inhalt vollständig gelesen wurde. Bearbeitet und zuletzt richtig beziehen sich auf die zugehörigen Übungen.'));
+    for(const[key,title]of [['grammar','Grammatik und Konstruktionen'],['it','IT-Training']]){
+      const entries=Array.isArray(views?.[key])?views[key]:[],details=el('details','tp-opened-group');details.append(el('summary','',title+' · '+entries.length+(entries.length===1?' Inhalt geöffnet':' Inhalte geöffnet')));
+      if(!entries.length){details.append(el('p','tp-note','Noch keine Aufrufe erfasst.'));section.append(details);continue;}
+      const table=el('table','tp-opened-table'),head=el('thead'),row=el('tr');for(const label of ['Inhalt','Aufrufe','Zuletzt erfasst','Bearbeitet','Zuletzt richtig']){const th=cell('th',label);th.scope='col';row.append(th);}head.append(row);table.append(head);
+      const body=el('tbody');for(const entry of entries.slice(0,50)){const row=el('tr');for(const[label,value]of [['Inhalt',entry.title],['Aufrufe',String(count(entry.opens))],['Zuletzt erfasst',date(entry.lastOpenedAt)],['Bearbeitet',String(count(entry.worked))],['Zuletzt richtig',String(count(entry.correct))]]){const c=cell(label==='Inhalt'?'th':'td',value,label);if(label==='Inhalt')c.scope='row';row.append(c);}body.append(row);}table.append(body);details.append(table);if(entries.length>50)details.append(el('p','tp-note','Die 50 zuletzt geöffneten Inhalte werden angezeigt.'));section.append(details);
+    }return section;
+  }
   function detail(s,index){
     const wrap=el('div','tp-detail');wrap.id='tp-detail-'+index;wrap.setAttribute('role','region');wrap.setAttribute('aria-label','Lernfortschritt von '+displayName(s));
     const books=el('div','tp-books');
@@ -33,7 +42,7 @@
       const progress=el('progress');progress.max=100;progress.value=Math.min(100,count(b.percent));progress.setAttribute('aria-label',b.book+': '+Math.round(count(b.percent))+' Prozent bearbeitet');article.append(progress,metrics(b,true));
       if(b.lessons?.length)article.append(lessonTable(b));else article.append(el('p','tp-note','Keine Lektionen vorhanden.'));books.append(article);
     }
-    wrap.append(books);const extra=el('div','tp-extra');for(const[key,label]of [['grammar','Grammatik'],['reading','Übersetzungsübungen'],['culture','Kulturkunde'],['games','Lateinspiele'],['it','IT-Training']]){const box=el('section','tp-activity');box.append(el('h3','',label),metrics(s[key],true));extra.append(box);}wrap.append(extra);return wrap;
+    wrap.append(books);const extra=el('div','tp-extra');for(const[key,label]of [['grammar','Grammatik'],['reading','Übersetzungsübungen'],['culture','Kulturkunde'],['games','Lateinspiele'],['it','IT-Training']]){const box=el('section','tp-activity');box.append(el('h3','',label),metrics(s[key],true));extra.append(box);}wrap.append(extra,openedContents(s.views));return wrap;
   }
   function renderRows(){
     const host=section?.querySelector('.tp-results');if(!host)return;host.replaceChildren();if(!snapshot)return;
@@ -57,7 +66,7 @@
     if(!mount())return;section.hidden=!owner;if(!owner){section.replaceChildren();return;}
     if(!section.querySelector('#tp-title')){
       const heading=el('div','tp-heading'),titles=el('div');titles.append(el('p','tp-kicker','LERNSTAND'),el('h2','','Lernfortschritt'));titles.lastChild.id='tp-title';const reload=button('Aktualisieren',()=>refresh());reload.id='tp-refresh';heading.append(titles,reload);section.append(heading);
-      section.append(el('p','tp-note','Klicke auf einen Namen, um die Lektionen anzusehen.'));
+      section.append(el('p','tp-note','Klicke auf einen Namen, um bearbeitete Übungen und geöffnete Grammatik- und IT-Inhalte anzusehen.'));
       const search=el('div','tp-search'),label=el('label','','Name suchen'),input=el('input');input.type='search';input.id='tp-search';input.autocomplete='off';input.placeholder='Vorname, Nachname oder Benutzername';label.htmlFor=input.id;input.value=query;input.addEventListener('input',()=>{query=input.value;renderRows();});search.append(label,input);section.append(search,el('div','tp-results'));
       const status=el('p','tp-status');status.id='tp-status';status.setAttribute('role','status');section.append(status);
     }

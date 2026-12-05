@@ -62,3 +62,7 @@ body[data-view=home]{--area-accent:#167a73;--area-soft:#e5f4ef}body[data-view=pr
 
 /* Native checkboxes keep touch, mouse and keyboard state in one place. */
 .area-button{cursor:pointer;touch-action:manipulation;user-select:none}.area-button:has(input:checked){background:var(--teal-soft);border-color:#b6d6ce}.area-button:has(input:checked) .area-icon{color:var(--teal)}.area-button input.area-check{appearance:auto;-webkit-appearance:checkbox;width:22px;height:22px;accent-color:var(--teal);margin:0 0 0 auto;cursor:pointer}.area-button:has(input:focus-visible){outline:3px solid #43a5b0;outline-offset:3px}
+
+/* Abstand zwischen Inhaltsaktionen und dem nächsten Text- oder Abschnittsblock. */
+:where(main,dialog) :is(.button,.text-button,.help-actions,.it-entry-actions,.it-next-actions,.reader-navigation,.grammar-exercise-actions,.stem-actions,.social-actions,.battle-start-actions,.battle-toolbar,.rating-buttons,.cp-actions,.cp-navigation):not([hidden]):has(+ :is(h1,h2,h3,h4,p,section,article,details,form,fieldset,dl,ol,ul,.panel,.prose):not([hidden],:empty,.field-help,[role=status])){margin-block-end:1.5rem}
+@media(max-width:650px){:where(main,dialog) :is(.button,.text-button,.help-actions,.it-entry-actions,.it-next-actions,.reader-navigation,.grammar-exercise-actions,.stem-actions,.social-actions,.battle-start-actions,.battle-toolbar,.rating-buttons,.cp-actions,.cp-navigation):not([hidden]):has(+ :is(h1,h2,h3,h4,p,section,article,details,form,fieldset,dl,ol,ul,.panel,.prose):not([hidden],:empty,.field-help,[role=status])){margin-block-end:1.25rem}}

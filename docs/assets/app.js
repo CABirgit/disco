@@ -2,7 +2,9 @@
 const DATA=window.LATIN_DATA,P=window.LatinPlan,C=window.DiscoClub,$=id=>document.getElementById(id);let KEY='disco:guest:v1';
 if(!DATA||!P||!C){$('loading').textContent='Die Lerninhalte konnten nicht geladen werden. Bitte lade die Seite neu.';return;}
 const stemMeta=window.DISCO_STEM_FORMS?.activityMeta||[];
-const cardMap=new Map(DATA.cards.map(c=>[c.id,c])),ids=new Set([...cardMap.keys(),...(DATA.readingMeta||[]).map(c=>c.id),...(DATA.activityMeta||[]).map(c=>c.id),...stemMeta.map(c=>c.id)]),rewardKeys=new Set([...DATA.cards,...(DATA.readingMeta||[]),...(DATA.activityMeta||[]),...stemMeta].map(c=>c.rewardKey)),books=Object.fromEntries(DATA.books.map(b=>[b.id,b]));
+const constructionMeta=window.DiscoConstructions?.activityMeta||[];
+const examGrammarMeta=window.DISCO_EXAM_GRAMMAR_META||[];
+const cardMap=new Map(DATA.cards.map(c=>[c.id,c])),ids=new Set([...cardMap.keys(),...(DATA.readingMeta||[]).map(c=>c.id),...(DATA.activityMeta||[]).map(c=>c.id),...stemMeta.map(c=>c.id),...constructionMeta.map(c=>c.id),...examGrammarMeta.map(c=>c.id)]),rewardKeys=new Set([...DATA.cards,...(DATA.readingMeta||[]),...(DATA.activityMeta||[]),...stemMeta,...constructionMeta,...examGrammarMeta].map(c=>c.rewardKey)),books=Object.fromEntries(DATA.books.map(b=>[b.id,b]));
 const labels={Vokabeln:'Vokabeln',Grammatik:'Grammatik',Formenbestimmung:'Formenbestimmung',Formenbildung:'Formenbildung','Übersetzung':'Übersetzung','Lückentexte':'Lückentexte',Besonderheiten:'Typische Fehler'},icons=['Aa','§','?','ab','La','…','!'];
 const defaults=()=>({lessons:[1],areas:P.AREAS.slice(),direction:'la-de',mode:'learn',limit:20,autoplay:false});
 let state={version:1,book:'MIR',bookSettings:{MIR:defaults(),Artes:defaults()},progress:{},wallet:C.empty(),theme:'system'},storageOK=true,view='home',session=null,audio=null,toastTimer,shopFilter='outfit',figureGroup='Fabeltiere',rating=false,audioRequest=0;

@@ -56,6 +56,7 @@
   function returnToQueue(formatId){if(queueContext?.type==='text')openText(queueContext.id);else openFormat(formatId);}
   function openText(id){
     const text=DATA.texts.find(text=>text.id===id);if(!text)return;
+    window.DiscoCloud?.trackOpen?.('it-text:'+id);
     loadTicket++;selected={text:id};queueContext={type:'text',id};replaceDetail();detail.hidden=false;$('it-overview').hidden=true;
     detail.append(button('Zurück zur Textauswahl',list,'text-button practice-back'));
     const panel=make('section',null,'panel'),heading=make('h2',text.title);heading.tabIndex=-1;panel.append(make('p',sourceLabel(text),'eyebrow'),heading,make('p','Wähle selbst, welches IT-Format du mit diesem Text üben möchtest. Du kannst auch einen Übersetzungsversuch und mehrere IT-Aufgaben in einer Übung verbinden.','intro'),formatChoices(id));
@@ -93,7 +94,7 @@
     for(const e of DATA.exercises.filter(e=>e.textId===textId&&e.id!==currentId)){const f=DATA.formats.find(f=>f.id===e.formatId),b=button(f.id+' · '+f.title+' — '+e.title,()=>{queue=DATA.exercises.filter(t=>t.textId===textId).map(t=>t.id);queueContext={type:'text',id:textId};openExercise(e.id);},'it-exercise-choice');section.append(b);}section.append(formatChoices(textId,currentId));return section;
   }
   function openTextFormat(textId,formatId){
-    const text=DATA.texts.find(t=>t.id===textId),format=DATA.formats.find(f=>f.id===formatId);if(!text||!format)return;loadTicket++;selected={text:textId,format:formatId};queueContext={type:'text',id:textId};const tasks=DATA.exercises.filter(e=>e.textId===textId&&e.formatId===formatId);queue=tasks.map(e=>e.id);detail.hidden=false;$('it-overview').hidden=true;
+    const text=DATA.texts.find(t=>t.id===textId),format=DATA.formats.find(f=>f.id===formatId);if(!text||!format)return;window.DiscoCloud?.trackOpen?.('it-format:'+formatId);loadTicket++;selected={text:textId,format:formatId};queueContext={type:'text',id:textId};const tasks=DATA.exercises.filter(e=>e.textId===textId&&e.formatId===formatId);queue=tasks.map(e=>e.id);detail.hidden=false;$('it-overview').hidden=true;
     const panel=make('section',null,'panel');panel.append(make('p',text.title,'eyebrow'),make('h2',format.id+' · '+format.title),guide(format));for(const e of tasks)panel.append(button(e.title,()=>openExercise(e.id),'it-exercise-choice'));
     panel.append(button(['1.2','2.4'].includes(formatId)?'Am ganzen Text üben':'Textbezogene Formatwerkstatt öffnen',()=>openWorkshop(textId,formatId),'button primary'));replaceDetail(button('Zu allen Aufgaben dieses Textes',()=>openText(textId),'text-button practice-back'),panel);window.scrollTo({top:0,behavior:'instant'});
   }
@@ -104,7 +105,7 @@
   }
   async function openWorkshop(textId,formatId){
     const ticket=++loadTicket,uid=window.DiscoCloud?.user?.id||'',format=DATA.formats.find(f=>f.id===formatId);if(!format)return;selected={text:textId,format:formatId};detail.hidden=false;$('it-overview').hidden=true;replaceDetail(make('p','Textwerkstatt wird geladen …','panel'));
-    try{const text=await loadText(textId);if(ticket!==loadTicket||uid!==(window.DiscoCloud?.user?.id||''))return;let done=false;const index=DATA.formats.findIndex(f=>f.id===formatId),item=text.workshopKeys?{progressId:'it:workshop:'+text.id+':'+formatId,rewardKey:text.workshopKeys.slice(index*16,(index+1)*16)}:null;const workshop=window.DiscoITWorkshop.create({text,format,otherTexts:DATA.texts,loadText,onGrade:grade=>{if(done||!item||uid!==(window.DiscoCloud?.user?.id||''))return;done=true;APP.reviewActivity(item,grade);}});replaceDetail(button('Zu allen Aufgaben dieses Textes',()=>openText(textId),'text-button practice-back'),textCard(text,'Textgrundlage'),workshop,related(textId));window.scrollTo({top:0,behavior:'instant'});
+    try{const text=await loadText(textId);if(ticket!==loadTicket||uid!==(window.DiscoCloud?.user?.id||''))return;let done=false;const index=DATA.formats.findIndex(f=>f.id===formatId),item=text.workshopKeys?{progressId:'it:workshop:'+text.id+':'+formatId,rewardKey:text.workshopKeys.slice(index*16,(index+1)*16)}:null;window.DiscoCloud?.trackOpen?.('it-workshop:'+textId+':'+formatId);const workshop=window.DiscoITWorkshop.create({text,format,otherTexts:DATA.texts,loadText,onGrade:grade=>{if(done||!item||uid!==(window.DiscoCloud?.user?.id||''))return;done=true;APP.reviewActivity(item,grade);}});replaceDetail(button('Zu allen Aufgaben dieses Textes',()=>openText(textId),'text-button practice-back'),textCard(text,'Textgrundlage'),workshop,related(textId));window.scrollTo({top:0,behavior:'instant'});
     }catch(error){if(ticket===loadTicket)replaceDetail(make('p',error.message,'panel'),button('Erneut versuchen',()=>openWorkshop(textId,formatId)),button('Zurück',()=>openText(textId)));}
   }
   async function openSentenceWorkshop(textId){
@@ -119,6 +120,7 @@
   }
   function openFormat(id){
     const format=DATA.formats.find(f=>f.id===id);if(!format)return;
+    window.DiscoCloud?.trackOpen?.('it-format:'+id);
     loadTicket++;selected={format:id};queueContext={type:'format',id};replaceDetail();detail.hidden=false;$('it-overview').hidden=true;
     detail.append(button('Zu allen Aufgabenformaten',list,'text-button practice-back'));
     const panel=make('section',null,'panel'),heading=make('h2',format.id+' · '+format.title);heading.tabIndex=-1;
@@ -185,7 +187,7 @@
     }catch(error){if(ticket!==loadTicket)return;const panel=make('section',null,'panel');panel.append(make('h2',exercise.title),make('p',error.message),button('Erneut versuchen',()=>openExercise(id)));replaceDetail(button('Zurück zur Aufgabenauswahl',()=>returnToQueue(format.id),'text-button practice-back'),panel);}
   }
   function renderExercise(exercise,format,payload){
-    const id=exercise.id;
+    const id=exercise.id;window.DiscoCloud?.trackOpen?.('it-exercise:'+id);
     selected={format:format.id,exercise:id};graded=false;replaceDetail();detail.hidden=false;$('it-overview').hidden=true;
     detail.append(button(queueContext?.type==='text'?'Zurück zu den Aufgaben dieses Textes':'Zurück zu '+format.title,()=>returnToQueue(format.id),'text-button practice-back'));
     const heading=make('section',null,'panel it-task-heading'),title=make('h2',format.id==='2.4'?'Hauptsätze, Gliedsätze und satzwertige Konstruktionen':exercise.title);title.tabIndex=-1;
