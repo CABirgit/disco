@@ -2,7 +2,7 @@
 (()=>{'use strict';
 const RELEASE='2026-12-05',TITLE='Neu bei Disco',KEY='disco:whats-new:';
 const notes=[
- ['Probeschularbeiten zusammenstellen','Wähle für die 5. und 6. Klasse dein Buch, die Lektionen und Grammatikthemen. In der Lektürephase übst du mit Übersetzung und IT-Aufgaben. Einstündig sind es insgesamt höchstens 100 Wörter. Nach Abschluss deiner Bearbeitung öffnest du die Vergleichslösungen.','Probeschularbeit erstellen','exam'],
+ ['Probeschularbeiten zusammenstellen','Wähle für die 5. und 6. Klasse dein Buch, die Lektionen und Grammatikthemen. In der Lektürephase übst du mit Übersetzung und IT-Aufgaben. Nach Abschluss deiner Bearbeitung öffnest du die Vergleichslösungen.','Probeschularbeit erstellen','exam'],
  ['Satzwertige Konstruktionen wiederholen','Erkenne PC, Ablativus absolutus und AcI in kurzen Übungssätzen und übe ihre Übersetzung. Erklärungen und Beispiele zeigen dir die nötigen Schritte. Vergleiche deine Übersetzung anschließend mit einer Musterlösung.','Konstruktionen wiederholen','constructions']
 ];
 
