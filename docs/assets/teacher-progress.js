@@ -26,6 +26,25 @@
     const head=el('thead'),hr=el('tr');for(const label of ['Lektion','Gesamt','Bearbeitet','Zuletzt gewusst','Fällig','Noch üben']){const th=cell('th',label);th.scope='col';hr.append(th);}head.append(hr);table.append(head);
     const body=el('tbody');for(const lesson of book.lessons||[]){const row=el('tr');for(const [key,label]of [['lesson','Lektion'],['total','Gesamt'],['seen','Bearbeitet'],['known','Zuletzt gewusst'],['due','Fällig'],['difficult','Noch üben']])row.append(cell(key==='lesson'?'th':'td',String(count(lesson[key])),label));row.firstChild.scope='row';body.append(row);}table.append(body);return table;
   }
+  function needsHelp(report){
+    const section=el('section','tp-help-needed'),current=Array.isArray(report?.current)?report.current:[],improved=Array.isArray(report?.improved)?report.improved:[];
+    section.append(el('h3','','Wo Hilfe nötig ist'),el('p','tp-note','Hier stehen gespeicherte Aufgaben, die zuletzt falsch gelöst oder mit „Noch üben“ eingeschätzt wurden. Frühere Versuche ohne gespeicherte Bewertung lassen sich nicht nachträglich anzeigen.'));
+    function group(entries,title,open){
+      const details=el('details','tp-help-group');details.open=open;details.append(el('summary','',title+' · '+entries.length+(entries.length===1?' Aufgabe':' Aufgaben')));
+      if(!entries.length){details.append(el('p','tp-note','Derzeit keine gespeicherten Aufgaben in dieser Gruppe.'));return details;}
+      const list=el('div','tp-help-list'),more=button('',()=>{shown+=20;draw();});let shown=20;
+      function draw(){list.replaceChildren();for(const task of entries.slice(0,shown)){
+        const article=el('article','tp-help-card'),top=el('div','tp-help-card-top');top.append(el('p','tp-help-topic',(task.group==='it'?'IT-Training':'Grammatik')+' · '+(task.topic||'')),el('h4','',task.title||'Aufgabe'));article.append(top);
+        if(task.textTitle&&!task.title?.includes(task.textTitle))article.append(el('p','tp-help-text-title',task.textTitle));
+        if(task.prompt&&!task.title?.endsWith(task.prompt))article.append(el('p','tp-help-prompt',task.prompt));
+        if(task.latin){article.append(el('p','tp-help-latin-label',task.latinExcerpt?'Textanfang:':'Lateinische Angabe:'),el('p','tp-help-latin',task.latin));}
+        const status=task.lastGrade==='again'?(task.assessment==='automatic'?'Zuletzt nicht richtig gelöst':task.assessment==='self'?'Zuletzt selbst mit „Noch üben“ eingeschätzt':'Zuletzt als „Noch üben“ gespeichert'):(task.assessment==='automatic'?'Zuletzt richtig gelöst':task.assessment==='self'?'Zuletzt selbst als verstanden eingeschätzt':'Zuletzt als „Gewusst“ gespeichert');
+        article.append(el('p','tp-help-state',status+(task.lastGrade==='good'&&task.stillPracticing?' · noch festigen':'')),el('p','tp-note','Zuletzt bearbeitet: '+date(task.lastAttemptAt)+' · Bisher „Noch üben“: '+count(task.lapses)+' · Bearbeitungen: '+count(task.attempts)));list.append(article);
+      }const remaining=Math.max(0,entries.length-shown),next=Math.min(20,remaining);more.hidden=remaining===0;more.textContent=next===1?'Eine weitere Aufgabe anzeigen':'Weitere '+next+' Aufgaben anzeigen';}
+      details.append(list,more);draw();return details;
+    }
+    section.append(group(current,'Zuletzt noch üben',false));if(improved.length)section.append(group(improved,'Inzwischen verbessert',false));return section;
+  }
   function openedContents(views){
     const section=el('section','tp-opened');section.append(el('h3','','Geöffnete Inhalte'),el('p','tp-note','Aufrufe werden seit diesem Update erfasst. Offline-Aufrufe werden nach der nächsten Verbindung erfasst. Öffnen bedeutet nicht, dass der Inhalt vollständig gelesen wurde. Bearbeitet und zuletzt richtig beziehen sich auf die zugehörigen Übungen.'));
     for(const[key,title]of [['grammar','Grammatik und Konstruktionen'],['it','IT-Training']]){
@@ -36,7 +55,7 @@
     }return section;
   }
   function detail(s,index){
-    const wrap=el('div','tp-detail');wrap.id='tp-detail-'+index;wrap.setAttribute('role','region');wrap.setAttribute('aria-label','Lernfortschritt von '+displayName(s));
+    const wrap=el('div','tp-detail');wrap.id='tp-detail-'+index;wrap.setAttribute('role','region');wrap.setAttribute('aria-label','Lernfortschritt von '+displayName(s));wrap.append(needsHelp(s.helpNeeded));
     const books=el('div','tp-books');
     for(const b of s.books||[]){const article=el('section','tp-book'),head=el('div','tp-book-heading');head.append(el('h3','',b.book),el('span','tp-percent',Math.round(Math.min(100,count(b.percent)))+' % bearbeitet'));article.append(head);
       const progress=el('progress');progress.max=100;progress.value=Math.min(100,count(b.percent));progress.setAttribute('aria-label',b.book+': '+Math.round(count(b.percent))+' Prozent bearbeitet');article.append(progress,metrics(b,true));

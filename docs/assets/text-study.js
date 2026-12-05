@@ -60,7 +60,7 @@
   const textId=canonicalId(source),itTextId=canonicalId(itSource),workshopMeta=new Map();
   for(const format of available){const index=formats.findIndex(f=>f.id===format.id),rewardKey=typeof itSource.workshopKeys==='string'?itSource.workshopKeys.slice(index*16,(index+1)*16):'';if(index>=0&&/^[a-f0-9]{16}$/.test(rewardKey))workshopMeta.set(format.id,{progressId:'it:workshop:'+itTextId+':'+format.id,rewardKey});}
   const studyId=separate?text.id+'::'+itText.id:text.id,key='disco:text-study:v1:'+encodeURIComponent(uid)+':'+encodeURIComponent(studyId),widgets=new Map();
-  let state={version:1,translation:'',selected:[],active:'',tasks:{},grammar:{},grammarRatings:{},grammarIds,completed:false},storageOK=true,disposed=false,lastWorkshop='';
+  let state={version:1,translation:'',selected:[],active:'',tasks:{},grammar:{},grammarRatings:{},grammarIds,completed:false},storageOK=true,disposed=false,lastWorkshop='';const reviewedAttempts=new Map();
   try{
    const saved=JSON.parse(localStorage.getItem(key));
    if(saved?.version===1){
@@ -80,7 +80,7 @@
   if(!allowFormatSelection){const selected=[...new Set(initialFormats.filter(id=>byId.has(id)))];if(JSON.stringify(selected)!==JSON.stringify(state.selected))state.completed=false;state.selected=selected;state.active=selected.includes(state.active)?state.active:selected[0]||'';}
   const valid=()=>!disposed&&owner()===uid&&!blockedText(text)&&!blockedText(itText);
   function trackOpen(id){if(!valid())return;try{window.DiscoCloud?.trackOpen?.(id)?.catch?.(()=>{});}catch{}}
-  function review(meta){if(!valid()||!meta)return;window.Disco?.reviewActivity?.(meta,'good');}
+  function review(meta,grade='good',signature=''){if(!valid()||!meta)return;const attempt=String(signature);if(reviewedAttempts.get(meta.progressId)===attempt)return;reviewedAttempts.set(meta.progressId,attempt);if(grade==='good')window.Disco?.reviewActivity?.(meta,'good');else window.Disco?.reviewActivity?.(meta,'again',{reward:false});}
   for(const id of new Set([textId,itTextId]))trackOpen('it-text:'+id);
   const task=id=>Object.hasOwn(state.tasks,id)?state.tasks[id]:state.tasks[id]={status:'',note:'',fields:{}};
   const savedStatus=make('p',null,'field-help text-study-save');savedStatus.setAttribute('role','status');
@@ -159,7 +159,7 @@
    const missingGrammar=grammar.find(e=>!String(state.grammar[e.id]||'').trim());if(missingGrammar){message.textContent='Bearbeite zuerst die ausgewählten Grammatikaufgaben.';grammarInputs.get(missingGrammar.id).focus();return;}
    const missing=state.selected.find(id=>!task(id).status||(task(id).status==='unsuitable'&&!task(id).note.trim()));
    if(missing){state.active=missing;render();message.textContent='Markiere die bearbeiteten Aufgaben. Wenn ein Format nicht zum Text passt, begründe das kurz.';assessmentSelect.focus();return;}
-   for(const exercise of grammar)if(grammarCorrect(exercise,String(state.grammar[exercise.id]||'')))review(rewardMeta(exercise));
+   for(const exercise of grammar)if(['input','mark'].includes(exercise.type)){const answer=String(state.grammar[exercise.id]||'');review(rewardMeta(exercise),grammarCorrect(exercise,answer)?'good':'again',normalizeAnswer(answer));}
    state.completed=true;message.textContent='Die Übung ist abgeschlossen. Vergleiche jetzt deine Übersetzung und öffne in den Aufgaben die jeweilige Prüfung.';render();save();
   },'button primary');
   const resume=button('Weiter üben, Lösungen wieder ausblenden',()=>{if(!valid())return;persistWidgets();for(const item of widgets.values())item.observer?.disconnect();widgets.clear();state.completed=false;message.textContent='Deine Entwürfe bleiben erhalten. Die Vergleichslösungen sind wieder ausgeblendet.';render();save();});
@@ -171,9 +171,9 @@
   }
   function getWidget(id){
    if(widgets.has(id))return widgets.get(id).node;
-   let node,graded=false;
+   let node;
    const nodeValid=()=>valid()&&widgets.get(id)?.node===node&&state.selected.includes(id)&&state.active===id;
-   node=window.DiscoITWorkshop.create({text:itText,format:byId.get(id),otherTexts:otherTexts.filter(t=>!blockedText(t)).map(withoutRewards),loadText:secondText,canCompare:()=>nodeValid()&&state.completed,onGrade:grade=>{if(graded||grade!=='good'||!nodeValid()||!state.completed||task(id).status!=='done')return;const meta=workshopMeta.get(id);if(!meta)return;graded=true;review(meta);}});
+   node=window.DiscoITWorkshop.create({text:itText,format:byId.get(id),otherTexts:otherTexts.filter(t=>!blockedText(t)).map(withoutRewards),loadText:secondText,canCompare:()=>nodeValid()&&state.completed,onGrade:grade=>{if(!['good','again'].includes(grade)||!nodeValid()||!state.completed||task(id).status!=='done')return;const meta=workshopMeta.get(id);if(!meta)return;const signature=JSON.stringify({fields:controls(node).map(({node,key})=>[key,node.value||'',node.checked===true]),marking:[...node.querySelectorAll('button')].filter(button=>button.getAttribute('aria-pressed')!==null).map(button=>[button.getAttribute('aria-label')||button.textContent,button.getAttribute('aria-pressed')])});review(meta,grade,signature);}});
    const item={node,observer:null};widgets.set(id,item);item.observer=restore(id,node);
    const changed=()=>{if(!valid())return;snapshot(id,node);save();};node.addEventListener('input',changed);node.addEventListener('change',changed);return node;
   }
@@ -188,7 +188,7 @@
     if(exercise.type==='translation'){
      const rating=state.grammarRatings[exercise.id],answer=String(state.grammar[exercise.id]||''),rated=rating?.answer===answer;
      if(rated)feedback.append(make('p',rating.grade==='good'?'Nach deinem Vergleich als richtig eingeordnet.':'Zum Weiterüben vorgemerkt.','field-help'));
-     else{const actions=make('div',null,'rating-buttons'),rate=grade=>{if(!valid()||!state.completed||String(state.grammar[exercise.id]||'')!==answer||state.grammarRatings[exercise.id]?.answer===answer)return;state.grammarRatings[exercise.id]={grade,answer};if(grade==='good')review(rewardMeta(exercise));save();render();};actions.append(button('Noch üben',()=>rate('again'),'button again'),button('Übersetzung passt nach dem Vergleich',()=>rate('good'),'button good'));feedback.append(make('p','Vergleiche Personen, Handlung und Zeitverhältnis selbst. Sinngleiche Übersetzungen sind möglich.','field-help'),actions);}
+     else{const actions=make('div',null,'rating-buttons'),rate=grade=>{if(!valid()||!state.completed||String(state.grammar[exercise.id]||'')!==answer||state.grammarRatings[exercise.id]?.answer===answer)return;state.grammarRatings[exercise.id]={grade,answer};review(rewardMeta(exercise),grade,normalizeAnswer(answer));save();render();};actions.append(button('Noch üben',()=>rate('again'),'button again'),button('Übersetzung passt nach dem Vergleich',()=>rate('good'),'button good'));feedback.append(make('p','Vergleiche Personen, Handlung und Zeitverhältnis selbst. Sinngleiche Übersetzungen sind möglich.','field-help'),actions);}
     }
    }}
    if(state.completed){
