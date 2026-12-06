@@ -6,10 +6,10 @@
   const userId=()=>String(cloud()?.user?.id||'');
   const count=v=>Math.max(0,Number(v)||0);
   const el=(tag,cls='',text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
-  let owner='',epoch=0,snapshot=null,flight=null,error='',loading=false,query='',expanded=new Set(),section;
+  let owner='',epoch=0,snapshot=null,flight=null,error='',loading=false,query='',expanded=new Set(),reviewKind='grammarTopics',reviewMinimum=2,reviewShown=8,commonEpoch=0,section;
   function current(s){return owner===s.id&&epoch===s.epoch&&userId()===s.id&&teacher();}
   function account(){const id=teacher()?userId():'';if(id!==owner){clear();owner=id;}return !!owner;}
-  function clear(){epoch++;owner='';snapshot=null;flight=null;error='';loading=false;query='';expanded=new Set();if(section)section.replaceChildren();}
+  function clear(){epoch++;owner='';snapshot=null;flight=null;error='';loading=false;query='';expanded=new Set();reviewKind='grammarTopics';reviewMinimum=2;reviewShown=8;commonEpoch++;if(section)section.replaceChildren();}
   function reset(){clear();if(section)section.hidden=true;}
   function button(text,fn,cls='button secondary'){const b=el('button',cls,text);b.type='button';b.onclick=fn;return b;}
   function mount(){if(section?.isConnected)return true;const users=document.getElementById('teacher-users');if(!users)return false;section=el('section','panel tp-section');section.id='teacher-progress';section.setAttribute('aria-labelledby','tp-title');const parent=users.closest('section');parent?.parentNode.insertBefore(section,parent);return !!section.isConnected;}
@@ -44,6 +44,56 @@
       details.append(list,more);draw();return details;
     }
     section.append(group(current,'Zuletzt noch üben',false));if(improved.length)section.append(group(improved,'Inzwischen verbessert',false));return section;
+  }
+  const reviewKinds=[['grammarTopics','Grammatikthemen'],['itFormats','IT-Formate'],['itTasks','Einzelne IT-Aufgaben']];
+  function distinctStudents(rows){const seen=new Set();return(Array.isArray(rows)?rows:[]).filter(s=>{const key=String(s?.id||s?.name||'');if(!key||seen.has(key))return false;seen.add(key);return true;}).sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'de-AT'));}
+  function affected(row){const students=distinctStudents(row?.students);return students.length||count(row?.affectedCount);}
+  function sortedNeeds(rows){return(Array.isArray(rows)?rows:[]).slice().sort((a,b)=>affected(b)-affected(a)||(affected(b)/Math.max(1,count(b.attemptedCount)))-(affected(a)/Math.max(1,count(a.attemptedCount)))||count(b.lastAt)-count(a.lastAt)||String(a.title||a.id||'').localeCompare(String(b.title||b.id||''),'de-AT'));}
+  function needsRatio(row){const attempted=count(row.attemptedCount);return affected(row)+' von '+attempted+(attempted===1?' Person':' Lernenden');}
+  function currentTeacherGuard(){return{id:owner,epoch};}
+  function reviewTaskCard(task){
+    const article=el('article','tp-review-task');article.append(el('h5','',task.title||'Aufgabe'));
+    if(task.textTitle&&!String(task.title||'').includes(task.textTitle))article.append(el('p','tp-help-text-title',task.textTitle));
+    if(task.prompt&&!String(task.title||'').endsWith(task.prompt))article.append(el('p','tp-help-prompt',task.prompt));
+    if(task.latin){article.append(el('p','tp-help-latin-label',task.latinExcerpt?'Textanfang:':'Lateinische Angabe:'),el('p','tp-help-latin',task.latin));}
+    const assessment=task.assessment==='self'?'Selbst mit „Noch üben“ eingeschätzt':task.assessment==='automatic'?'Zuletzt nicht richtig gelöst':'Zuletzt als „Noch üben“ gespeichert';
+    article.append(el('p','tp-note',assessment+' · '+needsRatio(task)));
+    const names=distinctStudents(task.students);if(names.length)article.append(el('p','tp-review-task-names','Aktuell noch üben: '+names.map(s=>s.name||'Lernkonto').join(', ')));
+    return article;
+  }
+  function renderCommon(){
+    const host=section?.querySelector('.tp-common');if(!host||!owner||!teacher())return;host.replaceChildren();const guard={...currentTeacherGuard(),common:++commonEpoch},report=snapshot?.reviewNeeds,kind=reviewKind;const isCurrent=()=>current(guard)&&guard.common===commonEpoch;
+    host.append(el('h3','','Gemeinsam wiederholen'),el('p','tp-note','Gezählt werden unterschiedliche aktive Lernkonten mit zuletzt „Noch üben“. Die zweite Zahl umfasst nur Lernende, die das Thema, Format oder die Aufgabe bereits bearbeitet haben. Auch Selbsteinschätzungen sind enthalten.'));
+    if(count(report?.unassignedTaskCount))host.append(el('p','tp-note tp-review-legacy','Ältere Aufgaben ohne eindeutige Zuordnung zu einem Thema oder IT-Format findest du in der Einzelansicht der Lernkonten.'));
+    const tools=el('div','tp-review-controls'),kindLabel=el('label','','Bereich'),kindSelect=el('select');kindSelect.id='tp-review-kind';kindSelect.setAttribute('aria-label','Bereich für gemeinsame Wiederholung');
+    for(const[key,title]of reviewKinds){const option=el('option','',title);option.value=key;kindSelect.append(option);}kindSelect.value=reviewKind;kindLabel.append(kindSelect);
+    const minimumLabel=el('label','','Mindestens betroffen'),minimumSelect=el('select');minimumSelect.id='tp-review-minimum';minimumSelect.setAttribute('aria-label','Mindestzahl betroffener Lernender');
+    for(const n of [2,3,5,1]){const option=el('option','',n===1?'1 Person':n+' Lernende');option.value=String(n);minimumSelect.append(option);}minimumSelect.value=String(reviewMinimum);minimumLabel.append(minimumSelect);tools.append(kindLabel,minimumLabel);host.append(tools);
+    kindSelect.onchange=()=>{if(!isCurrent())return;reviewKind=reviewKinds.some(([key])=>key===kindSelect.value)?kindSelect.value:'grammarTopics';reviewShown=8;renderCommon();};minimumSelect.onchange=()=>{if(!isCurrent())return;const value=Number(minimumSelect.value);reviewMinimum=[1,2,3,5].includes(value)?value:2;reviewShown=8;renderCommon();};
+    const rows=sortedNeeds(report?.[kind]).filter(row=>affected(row)>=reviewMinimum),status=el('p','tp-note tp-review-count');status.setAttribute('aria-live','polite');
+    if(!snapshot&&loading)status.textContent='Gemeinsame Wiederholung wird geladen …';else status.textContent=rows.length+(kind==='grammarTopics'?(rows.length===1?' Grammatikthema':' Grammatikthemen'):kind==='itFormats'?(rows.length===1?' IT-Format':' IT-Formate'):(rows.length===1?' IT-Aufgabe':' IT-Aufgaben'))+' mit mindestens '+reviewMinimum+(reviewMinimum===1?' betroffener Person':' betroffenen Lernenden');host.append(status);
+    if(!rows.length){host.append(el('p','tp-review-empty','Noch keine gemeinsamen Schwierigkeiten in den gespeicherten Bewertungen'+(reviewMinimum>2?' für diese Mindestzahl.':'.')));return;}
+    const list=el('div','tp-review-list');host.append(list);let appended=0;
+    function makeRow(row){
+      const details=el('details','tp-review-row'),summary=el('summary','tp-review-summary'),title=el('span','tp-review-label',row.title||'Wiederholungsthema'),ratio=el('span','tp-review-ratio',needsRatio(row));summary.append(title,ratio);details.append(summary);let built=false;
+      details.ontoggle=()=>{if(!details.open||built||!isCurrent())return;built=true;const body=el('div','tp-review-body');
+        body.append(el('p','tp-note',needsRatio(row)+' haben mindestens eine zugehörige Aufgabe zuletzt als „Noch üben“ gespeichert. Mehrere Fehlversuche derselben Person zählen hier einmal.'));
+        const students=distinctStudents(row.students),names=el('ul','tp-review-names');for(const student of students)names.append(el('li','',String(student.name||'Lernkonto')+(count(student.taskCount)>1?' · '+count(student.taskCount)+' Aufgaben':'')));if(students.length){body.append(el('h4','','Betroffene Lernende'),names);}
+        if(kind==='itTasks')body.append(reviewTaskCard(row));
+        else{
+          const tasks=sortedNeeds(row.tasks);body.append(el('h4','','Konkrete Aufgaben'));
+          if(!tasks.length)body.append(el('p','tp-note','Für diese Gruppe sind noch keine konkreten Aufgabenangaben verfügbar.'));
+          else{const taskList=el('div','tp-review-examples');let taskShown=0;const moreTasks=button('',()=>{if(!isCurrent())return;addTasks(taskShown+3);},'text-button tp-review-more');
+            function addTasks(until){for(const task of tasks.slice(taskShown,until))taskList.append(reviewTaskCard(task));taskShown=Math.min(until,tasks.length);moreTasks.hidden=taskShown>=tasks.length;const remaining=Math.min(3,tasks.length-taskShown);moreTasks.textContent=(remaining===1?'Weitere Aufgabe':'Weitere '+remaining+' Aufgaben')+' anzeigen';}
+            addTasks(3);body.append(taskList,moreTasks);
+          }
+        }
+        if(row.lastAt)body.append(el('p','tp-note','Letzte zugehörige Bewertung: '+date(row.lastAt)));details.append(body);
+      };return details;
+    }
+    const more=button('',()=>{if(!isCurrent())return;reviewShown+=8;addRows();},'button secondary tp-review-more');
+    function addRows(){for(const row of rows.slice(appended,reviewShown))list.append(makeRow(row));appended=Math.min(reviewShown,rows.length);more.hidden=appended>=rows.length;const remaining=Math.min(8,rows.length-appended);more.textContent=(remaining===1?'Weiteres '+(kind==='grammarTopics'?'Thema':kind==='itFormats'?'Format':''):'Weitere '+remaining+(kind==='grammarTopics'?' Themen':kind==='itFormats'?' Formate':' Aufgaben'))+' anzeigen';if(remaining===1&&kind==='itTasks')more.textContent='Weitere Aufgabe anzeigen';}
+    addRows();host.append(more);
   }
   function openedContents(views){
     const section=el('section','tp-opened');section.append(el('h3','','Geöffnete Inhalte'),el('p','tp-note','Aufrufe werden seit diesem Update erfasst. Offline-Aufrufe werden nach der nächsten Verbindung erfasst. Öffnen bedeutet nicht, dass der Inhalt vollständig gelesen wurde. Bearbeitet und zuletzt richtig beziehen sich auf die zugehörigen Übungen.'));
@@ -85,20 +135,21 @@
     if(!mount())return;section.hidden=!owner;if(!owner){section.replaceChildren();return;}
     if(!section.querySelector('#tp-title')){
       const heading=el('div','tp-heading'),titles=el('div');titles.append(el('p','tp-kicker','LERNSTAND'),el('h2','','Lernfortschritt'));titles.lastChild.id='tp-title';const reload=button('Aktualisieren',()=>refresh());reload.id='tp-refresh';heading.append(titles,reload);section.append(heading);
+      section.append(el('section','tp-common'));
       section.append(el('p','tp-note','Klicke auf einen Namen, um bearbeitete Übungen und geöffnete Grammatik- und IT-Inhalte anzusehen.'));
       const search=el('div','tp-search'),label=el('label','','Name suchen'),input=el('input');input.type='search';input.id='tp-search';input.autocomplete='off';input.placeholder='Vorname, Nachname oder Benutzername';label.htmlFor=input.id;input.value=query;input.addEventListener('input',()=>{query=input.value;renderRows();});search.append(label,input);section.append(search,el('div','tp-results'));
       const status=el('p','tp-status');status.id='tp-status';status.setAttribute('role','status');section.append(status);
     }
     const reload=section.querySelector('#tp-refresh');reload.disabled=loading;
     section.querySelector('#tp-status').textContent=error||(loading?'Lernfortschritt wird geladen …':snapshot?.generatedAt?'Stand: '+date(snapshot.generatedAt):'');
-    section.setAttribute('aria-busy',String(loading));renderRows();
+    section.setAttribute('aria-busy',String(loading));renderCommon();renderRows();
   }
   async function refresh(){
     if(!account()){render();return null;}if(flight)return flight;
     const guard={id:owner,epoch};loading=true;error='';render();
     const request=(async()=>{
       await Promise.resolve();
-      try{const response=await cloud().api('/api/teacher/progress');if(!current(guard))return null;snapshot={students:Array.isArray(response.students)?response.students:[],generatedAt:response.generatedAt};error='';return snapshot;}
+      try{const response=await cloud().api('/api/teacher/progress');if(!current(guard))return null;snapshot={students:Array.isArray(response.students)?response.students:[],generatedAt:response.generatedAt,reviewNeeds:response.reviewNeeds&&typeof response.reviewNeeds==='object'?response.reviewNeeds:null};error='';return snapshot;}
       catch(e){if(current(guard)){if(e.status===403){snapshot=null;error='Diese Übersicht ist nur für die Lehrkraft verfügbar.';}else error='Der Lernfortschritt konnte gerade nicht geladen werden. Bitte versuche es erneut.';}return null;}
       finally{if(current(guard)&&flight===request){loading=false;flight=null;render();}}
     })();flight=request;return request;
