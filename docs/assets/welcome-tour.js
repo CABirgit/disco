@@ -1,10 +1,10 @@
 /* First-start guide for new learning accounts, separate from release notes. */
 (()=>{'use strict';
 const VERSION=1,KEY='disco:welcome-tour:',mirSteps=[
- {title:'Grammatik verstehen und anwenden',text:'Unter Grammatik suchst du dein Thema, liest die Erklärung und startest die Übungen. Mit „Stammformen üben“ ergänzt du Formen selbst und bekommst nach „Formen prüfen“ Rückmeldung.',tip:'Du kannst mit dem Thema anfangen, das ihr gerade im Unterricht behandelt.',label:'Grammatik öffnen',view:'grammar'},
- {title:'IT-Aufgaben zu einem Text üben',text:'Im IT-Training steigst du über „Text auswählen“ oder „Format auswählen“ ein. Löse die Aufgabe zuerst selbst und vergleiche danach mit Musterlösung, Erklärung und Kriterien.',tip:'Für MIR 7: Textsammlung „Medias in res · Originaltexte“, dann Band „Medias in res 7“.',label:'IT-Training öffnen',view:'it'},
- {title:'Satz für Satz übersetzen',text:'Unter Übersetzungstipps wählst du Buch, Lektion und Text. Markiere Satzteile farbig, nutze Wort- und Grammatikhilfen und vergleiche deine Übersetzung mit der Vorlage.',tip:'Bei „Schulbuch“ stehen MIR 7 und MIR 8 als eigene Auswahlen. „MIR“ auf der Lernstartseite und im Stammformencheck ist der Grundband.',label:'Übersetzungstipps öffnen',view:'reading'},
- {title:'Danach weiterentdecken',text:'Unter Lernen übst du Vokabeln und Formen; die Lernzähler starten passende Wiederholungen. Kulturkunde, Lateinspiele und Quiz bieten weitere Übungen. Beim Lernen sammelst du Beats und Karten: Im Disco-Club gestaltest du deinen Avatar, unter Sammelkarten findest du Mythen-Duelle und unter Profile & Freunde andere Lernende.',tip:'Den Rundgang findest du später unter „So funktioniert’s“ wieder. Dein kleiner Dino hilft dir bei Latein und bei den Funktionen.',label:'Sammelkarten ansehen',view:'cards'}
+ {title:'Mit MIR und deinem Lernstoff starten',text:'Unter Lernen ist „MIR“ bereits ausgewählt. Wähle die Lektionen, die ihr gerade im Unterricht behandelt, und übe Vokabeln. Überlege deine Antwort, bevor du die Lösung aufdeckst. Bewerte danach ehrlich mit „Gewusst“ oder „Noch üben“.',tip:'Wähle nur Stoff, den ihr schon kennengelernt habt. Karten mit „Noch üben“ kommen in derselben Runde wieder.',label:'Lernen öffnen',view:'home'},
+ {title:'Zeiten und Stammformen festigen',text:'Unter Grammatik findest du Erklärungen und Übungen zu den Zeiten im Aktiv und Passiv. Wähle das Thema, das ihr gerade behandelt. Mit „Stammformen üben“ trägst du Formen selbst ein und bekommst nach „Formen prüfen“ Rückmeldung.',tip:'Über „Übungsschularbeit zusammenstellen“ kannst du Übersetzung und Grammatik für die 5. oder 6. Klasse üben. Wähle Buch, Lektionen und Themen passend zu eurem Lernstoff.',label:'Grammatik öffnen',view:'grammar'},
+ {title:'Mit dem MIR-Grundband übersetzen',text:'Unter Übersetzungstipps wählst du bei Schulbuch „MIR 5–6“ (MIR-Grundband), dann eure Unterrichtslektion und einen Text. Markiere Satzteile farbig und nutze die Wort- und Grammatikhilfen.',tip:'Schreibe zuerst deinen eigenen Übersetzungsversuch und vergleiche ihn danach mit der Vorlage.',label:'Übersetzungstipps öffnen',view:'reading'},
+ {title:'Wiederholen und Hilfe finden',text:'Die Lernzähler unter Lernen öffnen passende Wiederholungen, sobald du Karten bearbeitet hast. Dein kleiner Dino hilft dir bei Latein und bei den Funktionen. Unter „So funktioniert’s“ findest du Anleitungen und diesen Rundgang.',tip:'Spiele und Quiz sind Extras. Beim Lernen sammelst du Beats und Karten; im Disco-Club gestaltest du deinen Avatar.',label:'Hilfe öffnen',view:'help'}
 ];
 const artesSteps=[
  {title:'Mit Artes und deiner Lektion starten',text:'Unter Lernen ist „Artes“ bereits ausgewählt. Wähle die Lektion, die ihr gerade im Unterricht behandelt. Für den Anfang kannst du im Lernbereich Vokabeln üben.',tip:'Wähle nur Lektionen und Lernbereiche, die ihr schon kennengelernt habt.',label:'Lernen öffnen',view:'home'},
@@ -12,7 +12,7 @@ const artesSteps=[
  {title:'Grammatik und Übersetzen üben',text:'Unter Grammatik findest du Erklärungen und Übungen zum aktuellen Unterrichtsthema. Unter Übersetzungstipps wählst du bei Schulbuch „Artes“, dann Lektion und Text. Die Satzteile und Worthilfen helfen dir beim Übersetzen.',tip:'Schreibe zuerst deinen eigenen Übersetzungsversuch und vergleiche ihn danach mit der Vorlage.',label:'Übersetzungstipps öffnen',view:'reading'},
  {title:'Wiederholen und Hilfe finden',text:'Die Lernzähler unter Lernen öffnen passende Wiederholungen, sobald du Karten bearbeitet hast. Dein kleiner Dino hilft dir bei Latein und bei den Funktionen. Unter „So funktioniert’s“ findest du Anleitungen und diesen Rundgang.',tip:'Später kannst du Kulturkunde, Spiele und Quiz ausprobieren. Beim Lernen sammelst du Beats und Karten. Im Disco-Club gestaltest du deinen Avatar.',label:'Hilfe öffnen',view:'help'}
 ];
-let steps=mirSteps,startView='grammar',dialog=null,owner='',dialogOwner='',step=0,pending=false,timer,epoch=0;
+let steps=mirSteps,startView='home',dialog=null,owner='',dialogOwner='',step=0,pending=false,timer,epoch=0;
 const current=()=>String(window.DiscoCloud?.user?.id||''),sessionDismissed=new Set(),doneHere=new Set();
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 const button=(text,run,cls='button secondary')=>{const b=el('button',text,cls);b.type='button';b.onclick=run;return b;};
@@ -36,7 +36,7 @@ function render(){
 function open(manual=false){
  if(!current()||document.getElementById('private-app')?.hidden||document.querySelector('dialog[open]'))return false;
  if(!manual&&(!pending||document.body.dataset.view!=='home'))return false;
- const artes=window.Disco?.getFullState?.()?.book==='Artes';steps=artes?artesSteps:mirSteps;startView=artes?'home':'grammar';
+ const artes=window.Disco?.getFullState?.()?.book==='Artes';steps=artes?artesSteps:mirSteps;startView='home';
  dialog=dialog||el('dialog',undefined,'welcome-tour-dialog');
  if(!dialog.isConnected){dialog.id='welcome-tour-dialog';dialog.addEventListener('cancel',e=>{e.preventDefault();later();});document.body.append(dialog);}
  dialogOwner=current();pending=false;step=0;render();dialog.showModal();document.getElementById('welcome-tour-title').focus();return true;
