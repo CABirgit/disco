@@ -17,6 +17,10 @@
   function total(student,key){return (student.books||[]).reduce((sum,b)=>sum+count(b[key]),0)+count(student.reading?.[key])+count(student.grammar?.[key])+count(student.culture?.[key])+count(student.games?.[key])+count(student.it?.[key]);}
   function displayName(s){return [s.firstName,s.lastName].filter(Boolean).join(' ').trim()||s.username||'Lernkonto';}
   function cell(tag,text,label){const n=el(tag,'',text);if(label)n.dataset.label=label;return n;}
+  function beatsSummary(student){
+    const wrap=el('div','tp-beats'),value=key=>Number.isSafeInteger(student.beats?.[key])&&student.beats[key]>=0?String(student.beats[key]):'—';
+    const earned=el('span','tp-beats-earned');earned.append(el('strong','',value('earned')),el('span','',' gesammelt'));wrap.append(earned,el('span','tp-beats-available',value('balance')+' verfügbar'));return wrap;
+  }
   function metrics(source,includeKnown=false){
     const list=el('dl','tp-metrics');
     for(const [key,label]of [['total','Gesamt'],['seen','Bearbeitet'],...(includeKnown?[['known','Zuletzt gewusst']]:[]),['due','Fällig'],['difficult','Noch üben']]){const group=el('div');group.append(el('dt','',label),el('dd','',String(count(source?.[key]))));list.append(group);}return list;
@@ -105,7 +109,7 @@
     }return section;
   }
   function detail(s,index){
-    const wrap=el('div','tp-detail');wrap.id='tp-detail-'+index;wrap.setAttribute('role','region');wrap.setAttribute('aria-label','Lernfortschritt von '+displayName(s));wrap.append(needsHelp(s.helpNeeded));
+    const wrap=el('div','tp-detail');wrap.id='tp-detail-'+index;wrap.setAttribute('role','region');wrap.setAttribute('aria-label','Lernfortschritt von '+displayName(s));const beats=el('section','tp-beats-detail');beats.append(el('h3','','Beats'),beatsSummary(s));wrap.append(beats,needsHelp(s.helpNeeded));
     const books=el('div','tp-books');
     for(const b of s.books||[]){const article=el('section','tp-book'),head=el('div','tp-book-heading');head.append(el('h3','',b.book),el('span','tp-percent',Math.round(Math.min(100,count(b.percent)))+' % bearbeitet'));article.append(head);
       const progress=el('progress');progress.max=100;progress.value=Math.min(100,count(b.percent));progress.setAttribute('aria-label',b.book+': '+Math.round(count(b.percent))+' Prozent bearbeitet');article.append(progress,metrics(b,true));
@@ -126,16 +130,17 @@
       for(const cls of grade.classes){
         const classSection=el('section','tp-class-group');classSection.append(el('h4','tp-class-heading',cls.title+' · '+cls.students.length+(cls.students.length===1?' Lernkonto':' Lernkonten')));
         const table=el('table','tp-overview');const caption=el('caption','tp-visually-hidden','Lernfortschritt · '+grade.title+' · '+cls.title);table.append(caption);const thead=el('thead'),heading=el('tr');
-        for(const label of ['Name','Bearbeitet','Zuletzt gewusst','Fällig','Noch üben','Letzte Lernaktivität','Letzte Anmeldung']){const th=cell('th',label);th.scope='col';heading.append(th);}thead.append(heading);table.append(thead);const tbody=el('tbody');
+        for(const label of ['Name','Beats','Bearbeitet','Zuletzt gewusst','Fällig','Noch üben','Letzte Lernaktivität','Letzte Anmeldung']){const th=cell('th',label);th.scope='col';heading.append(th);}thead.append(heading);table.append(thead);const tbody=el('tbody');
         for(const s of cls.students){
           const studentIndex=index++,row=el('tr','tp-student'),nameCell=el('th','tp-name-cell');nameCell.scope='row';
           const toggle=button(displayName(s),()=>{if(expanded.has(s.id))expanded.delete(s.id);else expanded.add(s.id);renderRows();section.querySelector('[data-student-index="'+studentIndex+'"]')?.focus();},'tp-name-button');
           toggle.dataset.studentIndex=String(studentIndex);toggle.setAttribute('aria-expanded',String(expanded.has(s.id)));toggle.setAttribute('aria-controls','tp-detail-'+studentIndex);nameCell.append(toggle);
           toggle.setAttribute('aria-label',displayName(s));
           const meta=el('span','tp-username',s.username||'');nameCell.append(meta);if(s.disabled)nameCell.append(el('span','tp-disabled','Zugang gesperrt'));row.append(nameCell);
+          const beats=cell('td',undefined,'Beats');beats.className='tp-beats-cell';beats.append(beatsSummary(s));row.append(beats);
           for(const[key,label]of [['seen','Bearbeitet'],['known','Zuletzt gewusst'],['due','Fällig'],['difficult','Noch üben']])row.append(cell('td',String(total(s,key)),label));
           row.append(cell('td',date(s.lastLearningAt),'Letzte Lernaktivität'),cell('td',date(s.lastLoginAt),'Letzte Anmeldung'));row.addEventListener('click',e=>{if(!e.target.closest('button'))toggle.click();});tbody.append(row);
-          const detailRow=el('tr','tp-detail-row');detailRow.hidden=!expanded.has(s.id);const td=el('td');td.colSpan=7;if(expanded.has(s.id))td.append(detail(s,studentIndex));else{const target=el('div');target.id='tp-detail-'+studentIndex;td.append(target);}detailRow.append(td);tbody.append(detailRow);
+          const detailRow=el('tr','tp-detail-row');detailRow.hidden=!expanded.has(s.id);const td=el('td');td.colSpan=heading.children.length;if(expanded.has(s.id))td.append(detail(s,studentIndex));else{const target=el('div');target.id='tp-detail-'+studentIndex;td.append(target);}detailRow.append(td);tbody.append(detailRow);
         }
         table.append(tbody);classSection.append(table);gradeSection.append(classSection);
       }
@@ -149,6 +154,7 @@
       const heading=el('div','tp-heading'),titles=el('div');titles.append(el('p','tp-kicker','LERNSTAND'),el('h2','','Lernfortschritt'));titles.lastChild.id='tp-title';const reload=button('Aktualisieren',()=>refresh());reload.id='tp-refresh';heading.append(titles,reload);section.append(heading);
       section.append(el('section','tp-common'));
       section.append(el('p','tp-note','Klicke auf einen Namen, um bearbeitete Übungen und geöffnete Grammatik- und IT-Inhalte anzusehen.'));
+      section.append(el('p','tp-note tp-beats-note','Gesammelte Beats bleiben auch nach dem Ausgeben in der Gesamtzahl. Verfügbar ist das aktuelle Guthaben. „—“ bedeutet: keine Daten verfügbar.'));
       const search=el('div','tp-search'),label=el('label','','Name suchen'),input=el('input');input.type='search';input.id='tp-search';input.autocomplete='off';input.placeholder='Name, Benutzername oder Klasse';label.htmlFor=input.id;input.value=query;input.addEventListener('input',()=>{query=input.value;renderRows();});search.append(label,input);section.append(search,el('div','tp-results'));
       const status=el('p','tp-status');status.id='tp-status';status.setAttribute('role','status');section.append(status);
     }
